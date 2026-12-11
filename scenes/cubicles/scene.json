@@ -1,0 +1,44 @@
+{
+  "id": "cubicles",
+  "title": "OMPL cubicles",
+  "description": "A slab with cubicle walls above it (upper level) and below it (lower level), connected by openings. A flying rigid-body robot moves in SE(3).",
+  "source": {
+    "repository": "ompl/omplapp",
+    "commit": "958884d6593809ee6a564907ff4e796691d48ffc",
+    "license": "OMPL.app files are under the Rice University Software Distribution License, which does not permit redistribution. They are downloaded on demand and not stored in this repository.",
+    "files": {
+      "environment": {
+        "path": "resources/3D/cubicles_env.dae",
+        "sha256": "69e110d76e3ed7ad72a90d12dd0387f90f9228f54bf6ea8212f8073fd6f8e8b6"
+      },
+      "robot": {
+        "path": "resources/3D/cubicles_robot.dae",
+        "sha256": "a19708fa2cf3a11f4c997ec680ce08ed7026ea5115b09baa878b59649436d9db"
+      },
+      "config": {
+        "path": "resources/3D/cubicles.cfg",
+        "sha256": "2764a8a790c4ce0c4bc47fda6af5fe3aa49b1a98af5b4f28ed0a030332b384cb"
+      }
+    }
+  },
+  "coordinates": {
+    "up_axis": "z",
+    "note": "Raw coordinates of the COLLADA files, as OMPL.app uses them (the files' Z_UP tag is not applied)."
+  },
+  "bounds": {
+    "min": [-508.88, -230.13, -123.75],
+    "max": [319.62, 531.87, 101.0]
+  },
+  "robot": {
+    "center": "vertex_mean",
+    "note": "As in OMPL.app, a pose places the robot's vertex mean at (x, y, z). The robot as stored in the file sits at OMPL's default start with identity rotation."
+  },
+  "ompl_default_problem": {
+    "start": [-4.96, -40.62, 70.57],
+    "goal": [200.0, -40.62, 70.57]
+  },
+  "levels": {
+    "slab_top_z": 9.8,
+    "slab_bottom_z": 0.0
+  }
+}

@@ -1,0 +1,10 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Downloaded scene assets (not redistributable; fetched by gr_server.engine.assets)
+server/assets/
+
+# Paper PDFs: kept local (copyright; repo is public)
+docs/*.pdf

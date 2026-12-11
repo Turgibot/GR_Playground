@@ -1,0 +1,18 @@
+{
+  "experiment": "2016_mor",
+  "source": "Vered, Kaminka & Biham, ACS 2016, Section 4",
+  "numeric": false,
+  "note": "The paper reports this experiment only as bar charts (Figures 2, 4 and 5), without numeric values in the text.",
+  "figures": [
+    { "ref": "Figure 2", "caption": "Goal mirroring vs. 19 human subjects on the 12 paths: convergence, AUC and ranked-first." },
+    { "ref": "Figure 4", "caption": "Change in each measure from the optimal path to the detour path, per goal, for humans and goal mirroring." },
+    { "ref": "Figure 5a", "caption": "Goal mirroring vs. an HMM trained on 20 RRT* paths per problem (110 problems, 11 points)." },
+    { "ref": "Figure 5b", "caption": "Ratio heuristic vs. difference heuristic, mean over the 12 problems." }
+  ],
+  "findings": [
+    "The ratio heuristic beats the difference heuristic in all three measures (Figure 5b).",
+    "Goal mirroring degrades less than humans, and sometimes improves, when observing the detour paths (Figure 4).",
+    "Goal mirroring is on par with a trained HMM, and better in AUC (Figure 5a).",
+    "Humans converge faster for goals A and C, and much worse for goals E and F, which they tended to ignore (Figure 2)."
+  ]
+}

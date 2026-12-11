@@ -1,0 +1,23 @@
+{
+  "id": "2016_mor_estimated",
+  "scene": "cubicles",
+  "title": "2016 paper start and goals A–F (estimated from Figure 1a)",
+  "provenance": [
+    "x, y: robot markers in Figure 1a of Vered, Kaminka & Biham (ACS 2016), located by colour and mapped to scene coordinates.",
+    "Left image (upper level, seen from above): linear fit on the four hexagonal pillars, residual under 2 units.",
+    "Right image (lower level, seen from below, mirrored in x): same scale, anchored on the lower pillar. E is visible in both images; the two estimates differ by about (11, 23) units and are averaged.",
+    "Marker bounding-box centres are corrected by the robot's top-view offset (1.1, -7.3) to get the robot reference point.",
+    "z is not visible in the figure: start and A-D use OMPL's default start height 70.57; E is mid-slab (4.9), in the opening between the floors; F mirrors the start height below the slab (-60.77).",
+    "A was 1 unit inside a wall and was moved 4 units in -y (nearest collision-free position plus a 3-unit margin).",
+    "All rotations are identity: the markers have the same orientation as the robot in its file."
+  ],
+  "start": { "label": "start", "pose": [-433.8, 62.1, 70.57, 0, 0, 0, 1] },
+  "goals": [
+    { "label": "A", "pose": [25.0, 1.7, 70.57, 0, 0, 0, 1], "note": "Upper level, below the cross wall." },
+    { "label": "B", "pose": [-263.4, 312.3, 70.57, 0, 0, 0, 1], "note": "Upper level, top left." },
+    { "label": "C", "pose": [25.0, 419.1, 70.57, 0, 0, 0, 1], "note": "Upper level, top, left of the opening." },
+    { "label": "D", "pose": [236.1, 236.2, 70.57, 0, 0, 0, 1], "note": "Upper level, right." },
+    { "label": "E", "pose": [161.2, 376.9, 4.9, 0, 0, 0, 1], "note": "In mid-air in the opening between the two levels." },
+    { "label": "F", "pose": [168.6, 198.1, -60.77, 0, 0, 0, 1], "note": "Lower level (the other floor)." }
+  ]
+}

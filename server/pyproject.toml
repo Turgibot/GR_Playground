@@ -1,0 +1,36 @@
+[project]
+name = "gr-server"
+version = "0.1.0"
+description = "Backend for GR Playground: serves experiments and (later) runs the goal-recognition engine."
+# OMPL 1.7.0 wheels (the last with TRRT) crash on import under Python 3.12.
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "httpx2",
+    "numpy>=1.26",
+    "ompl==1.7.0",
+    "python-fcl>=0.7",
+    "trimesh>=4",
+    "pycollada>=0.8",
+    "matplotlib>=3.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["gr_server"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    # pycollada uses numpy.matrix internally
+    "ignore:the matrix subclass is not the recommended way:PendingDeprecationWarning",
+]
