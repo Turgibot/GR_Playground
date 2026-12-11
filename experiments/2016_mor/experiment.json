@@ -4,7 +4,9 @@
   "kind": "paper",
   "config": {
     "scene": "cubicles",
-    "goalset": "2016_mor_estimated"
+    "goalset": "2016_mor_estimated",
+    "observations": "2016_mor_rrtstar",
+    "observation_sampling": "even:10"
   },
   "paper": {
     "authors": "Mor Vered, Gal A. Kaminka, Sivan Biham",

@@ -1,0 +1,131 @@
+{
+  "id": "2016_mor_rrtstar",
+  "scene": "cubicles",
+  "goalset": "2016_mor_estimated",
+  "title": "Observed paths for 2016_mor_estimated: RRT* optimal and decoy detour per goal",
+  "created": "2026-12-11T04:22:52+00:00",
+  "generator": {
+    "tool": "gr_server.tools.generate_paths",
+    "rrtstar_time_limit": 300.0,
+    "simplify": true,
+    "check_resolution": 0.002,
+    "decoy_estimate": {
+      "planner": "TRRT",
+      "time_limit": 1.0
+    },
+    "min_detour_ratio": 1.25,
+    "via_offset": 40.0,
+    "base_seed": 2016,
+    "note": "Time-limited planners are not reproducible from seeds; the stored paths are the dataset."
+  },
+  "problems": [
+    {
+      "id": "A_optimal",
+      "goal": "A",
+      "kind": "optimal",
+      "solved": true,
+      "length": 580.5542756155917,
+      "states": 5,
+      "collision_free": false
+    },
+    {
+      "id": "A_detour",
+      "goal": "A",
+      "kind": "detour",
+      "solved": true,
+      "length": 1501.472838941977,
+      "states": 17,
+      "collision_free": true
+    },
+    {
+      "id": "B_optimal",
+      "goal": "B",
+      "kind": "optimal",
+      "solved": true,
+      "length": 302.71471718434833,
+      "states": 2,
+      "collision_free": true
+    },
+    {
+      "id": "B_detour",
+      "goal": "B",
+      "kind": "detour",
+      "solved": true,
+      "length": 812.6320822300457,
+      "states": 6,
+      "collision_free": false
+    },
+    {
+      "id": "C_optimal",
+      "goal": "C",
+      "kind": "optimal",
+      "solved": true,
+      "length": 585.5679035891701,
+      "states": 5,
+      "collision_free": false
+    },
+    {
+      "id": "C_detour",
+      "goal": "C",
+      "kind": "detour",
+      "solved": true,
+      "length": 1105.7273499421453,
+      "states": 15,
+      "collision_free": true
+    },
+    {
+      "id": "D_optimal",
+      "goal": "D",
+      "kind": "optimal",
+      "solved": true,
+      "length": 810.9317791699373,
+      "states": 9,
+      "collision_free": true
+    },
+    {
+      "id": "D_detour",
+      "goal": "D",
+      "kind": "detour",
+      "solved": true,
+      "length": 959.8883532221469,
+      "states": 10,
+      "collision_free": true
+    },
+    {
+      "id": "E_optimal",
+      "goal": "E",
+      "kind": "optimal",
+      "solved": true,
+      "length": 836.7782496258543,
+      "states": 8,
+      "collision_free": true
+    },
+    {
+      "id": "E_detour",
+      "goal": "E",
+      "kind": "detour",
+      "solved": true,
+      "length": 1053.929598038221,
+      "states": 15,
+      "collision_free": true
+    },
+    {
+      "id": "F_optimal",
+      "goal": "F",
+      "kind": "optimal",
+      "solved": true,
+      "length": 953.9994152947207,
+      "states": 12,
+      "collision_free": true
+    },
+    {
+      "id": "F_detour",
+      "goal": "F",
+      "kind": "detour",
+      "solved": true,
+      "length": 1912.429643579081,
+      "states": 25,
+      "collision_free": true
+    }
+  ]
+}

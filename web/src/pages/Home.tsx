@@ -118,8 +118,17 @@ export function Home() {
         <ul className="status-list">
           <li data-done="true">The two paper experiments, described from the papers</li>
           <li data-done="true">The results the papers published</li>
-          <li data-done="false">Running experiments in the cubicles scene, step by step or in full play mode</li>
-          <li data-done="false">Configuring experiments: scene, goals, start, recognizer, scoring, planner, cost function</li>
+          <li data-done="true">The cubicles scene in 3D, with the observed paths of the 2016 experiment</li>
+          <li data-done="true">
+            Running the 2016 recognizer on one problem and debugging its pseudocode: breakpoints, step, step back,
+            continue, play
+          </li>
+          <li data-done="false">Running all of an experiment's problems and collecting its measures</li>
+          <li data-done="false">The 2017 experiment's recognizer variants</li>
+          <li data-done="false">
+            Configuring experiments: scene, goals, start, recognizer, scoring (partly: ratio or difference), planner,
+            cost function
+          </li>
           <li data-done="false">Comparing run results against the baseline</li>
         </ul>
       </section>

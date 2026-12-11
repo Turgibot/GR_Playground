@@ -71,8 +71,11 @@ class PlanResult:
 def _set_pose(state, pose: Pose) -> None:
     x, y, z, qx, qy, qz, qw = pose
     state.setXYZ(x, y, z)
+    # OMPL rejects quaternions whose norm is off by more than ~1e-9, which any rounded
+    # or JSON-stored pose is: normalize here, at the boundary.
+    n = (qx * qx + qy * qy + qz * qz + qw * qw) ** 0.5 or 1.0
     rot = state.rotation()
-    rot.x, rot.y, rot.z, rot.w = qx, qy, qz, qw
+    rot.x, rot.y, rot.z, rot.w = qx / n, qy / n, qz / n, qw / n
 
 
 def _get_pose(state) -> tuple:

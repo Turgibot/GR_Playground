@@ -7,11 +7,14 @@ returns JSON and takes no query parameters, so `/api/<path>` can be written to
 """
 
 import json
+import os
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
 
-from .paths import EXPERIMENTS_DIR, REPO_ROOT, SCENES_DIR  # noqa: F401  (REPO_ROOT used by export_static)
+from .paths import DATASETS_DIR, EXPERIMENTS_DIR, REPO_ROOT, SCENES_DIR  # noqa: F401  (REPO_ROOT used by export_static)
 
 app = FastAPI(title="GR Playground API")
 
@@ -80,6 +83,153 @@ def list_runs(experiment_id: str) -> list[dict]:
     ]
 
 
+@app.get("/api/experiments/{experiment_id}/algorithm")
+def get_algorithm(experiment_id: str) -> dict:
+    """The recognizer the experiment runs, its resolved settings, and its pseudocode."""
+    from .engine.recognizers import RECOGNIZERS
+    from .engine.runner import DEFAULTS, resolve_config
+
+    _experiment_dir(experiment_id)
+    try:
+        cfg = resolve_config(experiment_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    rec = RECOGNIZERS[cfg["recognizer"]]
+    return {
+        "recognizer": cfg["recognizer"],
+        "title": rec.TITLE,
+        "config": cfg,
+        "defaults": DEFAULTS,
+        "options": rec.OPTIONS,
+        "pseudocode": {scoring: rec.pseudocode(scoring) for scoring in rec.OPTIONS["scoring"]},
+    }
+
+
+RUN_ID = re.compile(r"^[0-9]{8}-[0-9]{6}-[A-Za-z0-9_]+-[a-z]+-[0-9a-f]{4}$")
+
+
+def _run_dir(experiment_id: str, run_id: str) -> Path:
+    if not RUN_ID.match(run_id):
+        raise HTTPException(status_code=404, detail=f"Unknown run: {run_id}")
+    rdir = _experiment_dir(experiment_id) / "runs" / run_id
+    if not (rdir / "run.json").is_file():
+        raise HTTPException(status_code=404, detail=f"Unknown run: {run_id}")
+    return rdir
+
+
+@app.get("/api/experiments/{experiment_id}/runs/{run_id}")
+def get_run(experiment_id: str, run_id: str) -> dict:
+    """What was run (configuration, pseudocode), its status, and its summary when done."""
+    from .engine.runner import run_status
+
+    rdir = _run_dir(experiment_id, run_id)
+    status = run_status(rdir)
+    return {
+        "run": _read_json(rdir / "run.json"),
+        "status": status,
+        "summary": _read_json(rdir / "summary.json") if status == "done" else None,
+        "error": _read_json(rdir / "error.json") if status == "error" else None,
+    }
+
+
+@app.get("/api/experiments/{experiment_id}/runs/{run_id}/trace")
+def get_trace(experiment_id: str, run_id: str) -> list[dict]:
+    """Every event recorded so far, one per pseudocode line executed."""
+    from .engine.runner import read_trace
+
+    return read_trace(_run_dir(experiment_id, run_id))
+
+
+class RunRequest(BaseModel):
+    problem: str
+    config: dict = {}
+
+
+MAX_CONCURRENT_RUNS = max(1, (os.cpu_count() or 2) - 2)
+
+
+@app.post("/api/live/experiments/{experiment_id}/runs")
+def create_run(experiment_id: str, req: RunRequest) -> dict:
+    """Start a run in a background process; follow it with the live trace route."""
+    from .engine import runner
+
+    _experiment_dir(experiment_id)
+    if runner.active_runs() >= MAX_CONCURRENT_RUNS:
+        raise HTTPException(status_code=429, detail="Too many runs in progress; wait for one to finish")
+    try:
+        run = runner.start_run(experiment_id, req.problem, req.config)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"run": run, "status": "running", "summary": None, "error": None}
+
+
+@app.get("/api/live/experiments/{experiment_id}/runs/{run_id}/trace")
+def follow_trace(experiment_id: str, run_id: str, start: int = 0) -> dict:
+    """Events from `start` on, and the run's status: poll until status is not 'running'."""
+    from .engine.runner import read_trace, run_status
+
+    rdir = _run_dir(experiment_id, run_id)
+    status = run_status(rdir)  # read before the trace, so a 'done' status means the trace is complete
+    events = read_trace(rdir, start)
+    return {"status": status, "start": start, "events": events, "next": start + len(events)}
+
+
+@app.post("/api/live/experiments/{experiment_id}/runs/{run_id}/stop")
+def stop_run(experiment_id: str, run_id: str) -> dict:
+    from .engine.runner import stop_run as stop
+
+    _run_dir(experiment_id, run_id)
+    return {"stopped": stop(experiment_id, run_id)}
+
+
+def _experiment_config(experiment_id: str) -> dict:
+    return _read_json(_experiment_dir(experiment_id) / "experiment.json").get("config", {})
+
+
+def _dataset(experiment_id: str) -> tuple[dict, Path]:
+    cfg = _experiment_config(experiment_id)
+    ds_id = cfg.get("observations")
+    if not ds_id:
+        raise HTTPException(status_code=404, detail="This experiment has no observed paths configured")
+    ds_dir = DATASETS_DIR / ds_id
+    if not (ds_dir / "dataset.json").is_file():
+        raise HTTPException(status_code=404, detail=f"Dataset {ds_id} has not been generated")
+    return _read_json(ds_dir / "dataset.json"), ds_dir
+
+
+@app.get("/api/experiments/{experiment_id}/problems")
+def list_problems(experiment_id: str) -> dict:
+    """The experiment's recognition problems: one observed path each."""
+    ds, _ = _dataset(experiment_id)
+    cfg = _experiment_config(experiment_id)
+    return {
+        "dataset": {k: ds[k] for k in ("id", "title", "scene", "goalset", "created", "generator")},
+        "observation_sampling": cfg.get("observation_sampling", "even:10"),
+        "problems": ds["problems"],
+    }
+
+
+@app.get("/api/experiments/{experiment_id}/problems/{problem_id}")
+def get_problem(experiment_id: str, problem_id: str) -> dict:
+    """One problem's observed path and the observations the recognizer will see."""
+    from .engine.observations import sample
+
+    ds, ds_dir = _dataset(experiment_id)
+    path = ds_dir / "problems" / f"{problem_id}.json"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail=f"Unknown problem: {problem_id}")
+    problem = _read_json(path)
+    cfg = _experiment_config(experiment_id)
+    method = cfg.get("observation_sampling", "even:10")
+    bounds = _read_json(SCENES_DIR / ds["scene"] / "scene.json")["bounds"]
+    diagonal = float(sum((hi - lo) ** 2 for lo, hi in zip(bounds["min"], bounds["max"])) ** 0.5)
+    return {
+        "problem": problem,
+        "observation_sampling": method,
+        "observations": sample(problem["path"], method, bounds_diagonal=diagonal),
+    }
+
+
 def _scene_dir(scene_id: str) -> Path:
     path = SCENES_DIR / scene_id
     if not (path / "scene.json").is_file():
@@ -126,7 +276,17 @@ def static_routes() -> list[str]:
         if (EXPERIMENTS_DIR / eid / "published.json").is_file():
             routes.append(f"/api/experiments/{eid}/published")
         routes.append(f"/api/experiments/{eid}/runs")
+        runs = EXPERIMENTS_DIR / eid / "runs"
+        for rdir in sorted(runs.iterdir()) if runs.is_dir() else []:
+            if (rdir / "summary.json").is_file():  # finished runs only
+                routes += [f"/api/experiments/{eid}/runs/{rdir.name}", f"/api/experiments/{eid}/runs/{rdir.name}/trace"]
         cfg = _read_json(EXPERIMENTS_DIR / eid / "experiment.json").get("config", {})
+        ds_index = DATASETS_DIR / str(cfg.get("observations")) / "dataset.json"
+        if cfg.get("observations") and ds_index.is_file():
+            routes.append(f"/api/experiments/{eid}/algorithm")
+            routes.append(f"/api/experiments/{eid}/problems")
+            for prob in _read_json(ds_index)["problems"]:
+                routes.append(f"/api/experiments/{eid}/problems/{prob['id']}")
         if cfg.get("scene") and cfg.get("goalset"):
             route = f"/api/scenes/{cfg['scene']}/goalsets/{cfg['goalset']}"
             if route not in routes:

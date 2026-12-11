@@ -15,6 +15,7 @@ baseline for comparisons.
 | Path | What it is |
 | --- | --- |
 | `scenes/<id>/` | Scene definitions (`scene.json`) and goal sets (`goalsets/*.json`: start and goals). |
+| `datasets/<id>/` | Generated observed paths (`dataset.json` + `problems/*.json`). Committed, because time-limited planner runs cannot be replayed from a seed. |
 | `experiments/<id>/` | One folder per experiment: `experiment.json` (setup), `published.json` (paper results), later `runs/`. |
 | `server/` | Python API (FastAPI). Serves the experiments; later runs the recognizer and planner. |
 | `web/` | The web app (Vite + React + TypeScript). |
@@ -60,6 +61,12 @@ cd server && PYTHONPATH= uv run pytest
 `PYTHONPATH=` keeps ROS's (or any other) Python packages from loading as pytest plugins.
 
 ## Tools
+
+```sh
+# Generate observed paths for a goal set: an RRT* path to each goal and a detour via a
+# point near another goal (5-minute RRT* runs, in parallel; about 5 minutes in total)
+cd server && uv run python -m gr_server.tools.generate_paths ../scenes/cubicles/goalsets/2016_mor_estimated.json ../datasets/2016_mor_rrtstar --time 300
+```
 
 ```sh
 # Draw a goal set from above, like Figure 1a of the 2016 paper, with planned paths

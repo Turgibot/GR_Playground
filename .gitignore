@@ -8,3 +8,6 @@ server/assets/
 
 # Paper PDFs: kept local (copyright; repo is public)
 docs/*.pdf
+
+# Recorded runs (outputs; which to keep is decided later)
+experiments/*/runs/

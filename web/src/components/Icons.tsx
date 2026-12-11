@@ -75,3 +75,29 @@ export const ResetIcon = () => (
     <path d="M4 4v5h5" />
   </Svg>
 )
+
+export const StepBackIcon = () => (
+  <Svg width="16" height="16">
+    <path d="M19 4.5v15L9 12z" fill="currentColor" />
+    <path d="M5 5v14" />
+  </Svg>
+)
+
+export const ContinueIcon = () => (
+  <Svg width="16" height="16">
+    <path d="M4 4.5v15l8-7.5z" fill="currentColor" />
+    <path d="M12 4.5v15l8-7.5z" fill="currentColor" />
+  </Svg>
+)
+
+export const PauseIcon = () => (
+  <Svg width="16" height="16">
+    <path d="M8 5v14M16 5v14" strokeWidth="3" />
+  </Svg>
+)
+
+export const StopIcon = () => (
+  <Svg width="16" height="16">
+    <rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" />
+  </Svg>
+)

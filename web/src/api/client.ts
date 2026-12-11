@@ -30,9 +30,19 @@ export class ApiError extends Error {
 }
 
 export async function get<T>(path: string): Promise<T> {
+  return request<T>(path)
+}
+
+/** POST JSON to a live-only route (`live/...`). Never available in a static build. */
+export async function post<T>(path: string, body: unknown): Promise<T> {
+  if (!isLive) throw new ApiError('Not available in the static snapshot.', null)
+  return request<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let resp: Response
   try {
-    resp = await fetch(urlFor(path))
+    resp = await fetch(urlFor(path), init)
   } catch {
     throw new ApiError(
       isLive ? 'Cannot reach the GR Playground server.' : 'Cannot load data files.',

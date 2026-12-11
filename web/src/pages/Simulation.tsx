@@ -1,14 +1,21 @@
-import { lazy, Suspense } from 'react'
-import { isLive } from '../api/client'
-import type { Experiment, GoalSet, SceneGeometry } from '../api/types'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { ApiError, isLive, post } from '../api/client'
+import type { Algorithm, Experiment, GoalSet, ProblemDetail, ProblemList, RunDetail, RunResult, SceneGeometry } from '../api/types'
 import { useResource } from '../api/useResource'
 import { useAppState } from '../appState'
 import { LoadError, Loading, NoExperimentLoaded, PageHeader } from '../components/Common'
-import { PlayIcon, ResetIcon, StepIcon } from '../components/Icons'
+import { CodePanel, RunResultStrip, VariablesPanel } from '../components/Debugger'
+import { ContinueIcon, PauseIcon, PlayIcon, ResetIcon, StepBackIcon, StepIcon, StopIcon } from '../components/Icons'
+import type { Track } from '../components/SceneView'
+import { type Mode, useDebugger, useFocus } from '../hooks/useDebugger'
+import { usePersistentState } from '../hooks/usePersistentState'
+import { rankingsFromSnapshots } from '../lib/trace'
+import { useRun, useRunList } from '../hooks/useRun'
 
 const SceneView = lazy(() => import('../components/SceneView'))
 
-// The step / play controls are placeholders until the simulation engine exists.
+const SPEEDS = [0.5, 1, 2, 4, 16]
+
 export function Simulation() {
   const { experimentId } = useAppState()
 
@@ -34,55 +41,305 @@ function SimulationFor({ id }: { id: string }) {
   // Scene meshes are served live only (their license forbids redistribution).
   const geometry = useResource<SceneGeometry>(isLive && sceneId ? `live/scenes/${sceneId}/geometry` : null)
 
+  const hasObservations = Boolean(exp.data?.config?.observations)
+  const problems = useResource<ProblemList>(hasObservations ? `experiments/${id}/problems` : null)
+  const algorithm = useResource<Algorithm>(hasObservations ? `experiments/${id}/algorithm` : null)
+  const [storedProblem, setProblem] = usePersistentState<string | null>(`simulation.problem.${id}`, null)
+  const problemId =
+    problems.data?.problems.find((p) => p.id === storedProblem)?.id ?? problems.data?.problems[0]?.id ?? null
+  const detail = useResource<ProblemDetail>(problemId ? `experiments/${id}/problems/${problemId}` : null)
+  const track = useMemo<Track | null>(() => {
+    if (!detail.data) return null
+    const { problem, observations } = detail.data
+    return {
+      goal: problem.goal,
+      path: problem.path,
+      observations,
+      via: problem.via ? { decoy: problem.via.decoy, pose: problem.via.pose } : undefined,
+    }
+  }, [detail.data])
+
+  // ---- runs ----
+  const [created, setCreated] = useState<string | null>(null)
+  const [chosen, setChosen] = usePersistentState<Record<string, string>>(`simulation.run.${id}`, {})
+  const [scoringChoice, setScoring] = usePersistentState<string | null>(`simulation.scoring.${id}`, null)
+  const scoring = scoringChoice ?? String(algorithm.data?.config.scoring ?? 'ratio')
+  const [startError, setStartError] = useState<string | null>(null)
+
+  const stored = problemId ? chosen[problemId] : undefined
+  const [listKey, setListKey] = useState(0)
+  const runs = useRunList(id, String(listKey))
+  const sortedRuns = runs.filter((r) => r.problem === problemId).sort((a, b) => b.id.localeCompare(a.id))
+  const runId =
+    stored && (stored === created || sortedRuns.some((r) => r.id === stored)) ? stored : (sortedRuns[0]?.id ?? null)
+  // Once a run finishes, it joins the list of recorded runs.
+  const run = useRun(id, runId, () => setListKey((k) => k + 1))
+
+  // ---- debugger ----
+  const recognizer = algorithm.data?.recognizer ?? 'recognizer'
+  const [bpList, setBpList] = usePersistentState<number[]>(`breakpoints.${recognizer}`, [])
+  const breakpoints = useMemo(() => new Set(bpList), [bpList])
+  const [speed, setSpeed] = usePersistentState('simulation.speed', 1)
+  const dbg = useDebugger(runId, run.snapshots, run.status, breakpoints, speed)
+  const snap = run.snapshots[dbg.cursor] ?? null
+
+  const pseudocode = run.detail?.run.pseudocode ?? algorithm.data?.pseudocode[scoring] ?? []
+  const runScoring = run.detail ? String(run.detail.run.config.scoring) : scoring
+
+  const startRun = async (mode: Mode) => {
+    if (!problemId || !isLive) return
+    setStartError(null)
+    try {
+      const res = await post<RunDetail>(`live/experiments/${id}/runs`, { problem: problemId, config: { scoring } })
+      setCreated(res.run.id)
+      setChosen((c) => ({ ...c, [problemId]: res.run.id }))
+      setListKey((k) => k + 1)
+      dbg.begin(res.run.id, mode)
+    } catch (e) {
+      setStartError(e instanceof ApiError ? e.message : String(e))
+    }
+  }
+  const stopRun = async () => {
+    if (runId) await post(`live/experiments/${id}/runs/${runId}/stop`, {}).catch(() => undefined)
+  }
+
+  const canStart = isLive && Boolean(problemId)
+  const hasRun = runId !== null && run.snapshots.length > 0
+  const finished = run.status !== 'running' && hasRun && dbg.cursor === dbg.last
+  const actions = {
+    step: () => (hasRun ? dbg.step() : canStart && startRun('paused')),
+    back: () => hasRun && dbg.back(),
+    cont: () => (hasRun ? dbg.cont() : canStart && startRun('continue')),
+    toggle: (line: number) => {
+      dbg.commit()
+      setBpList((l) => (l.includes(line) ? l.filter((x) => x !== line) : [...l, line].sort((a, b) => a - b)))
+    },
+  }
+
+  // Debugger keys: F5 continue, F10 step, Shift+F10 step back, F9 breakpoint on the current line.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (el.closest('input, select, textarea')) return
+      if (e.key === 'F5') actions.cont()
+      else if (e.key === 'F10') (e.shiftKey ? actions.back : actions.step)()
+      else if (e.key === 'F9' && snap?.line) actions.toggle(snap.line)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const focus = useFocus(snap, runId)
+
   return (
     <>
       <PageHeader eyebrow={`Simulation · ${id}`} title={exp.data ? exp.data.title : 'Simulation'} />
       {exp.loading && <Loading />}
       {exp.error && <LoadError error={exp.error} />}
 
-      <div className="sim-toolbar" role="toolbar" aria-label="Simulation controls">
-        <button type="button" className="button button-quiet" disabled>
+      {problems.data && (
+        <div className="problem-bar">
+          <label>
+            Problem
+            <select value={problemId ?? ''} onChange={(e) => setProblem(e.target.value)}>
+              {groupByGoal(problems.data).map(([goal, items]) => (
+                <optgroup key={goal} label={`Goal ${goal}`}>
+                  {items.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.id}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          {detail.data && <ProblemFacts detail={detail.data} />}
+        </div>
+      )}
+      {problems.error && <p className="muted small">Observed paths: {problems.error.message}</p>}
+
+      {algorithm.data && problemId && (
+        <div className="run-bar">
+          <label>
+            Run
+            <select
+              value={runId ?? ''}
+              onChange={(e) => problemId && setChosen((c) => ({ ...c, [problemId]: e.target.value }))}
+              disabled={sortedRuns.length === 0 && !created}
+            >
+              {runId === created && created && !sortedRuns.some((r) => r.id === created) && (
+                <option value={created}>New run · {run.status === 'running' ? 'computing…' : run.status}</option>
+              )}
+              {sortedRuns.length === 0 && !created && <option value="">No runs yet</option>}
+              {sortedRuns.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {runLabel(r)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {isLive && (
+            <>
+              <label>
+                Scoring
+                <select value={scoring} onChange={(e) => setScoring(e.target.value)}>
+                  {algorithm.data.options.scoring.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="button" onClick={() => startRun('continue')} disabled={!canStart}>
+                <PlayIcon /> New run
+              </button>
+              {run.status === 'running' && (
+                <button type="button" className="button button-quiet" onClick={stopRun}>
+                  <StopIcon /> Stop
+                </button>
+              )}
+            </>
+          )}
+          <span className="muted small run-bar-note">
+            {isLive
+              ? 'A new run uses the experiment\'s settings and the scoring chosen here; it stops at your breakpoints.'
+              : 'Recorded runs from the live app.'}
+          </span>
+        </div>
+      )}
+      {startError && <p className="form-error">Could not start a run: {startError}</p>}
+      {run.error && <LoadError error={run.error} />}
+      {run.detail?.error && <p className="form-error">The run failed: {run.detail.error.error}</p>}
+
+      <div className="sim-toolbar" role="toolbar" aria-label="Debugger controls">
+        <button type="button" className="button button-quiet" onClick={dbg.reset} disabled={!hasRun} title="Back to the start">
           <ResetIcon /> Reset
         </button>
-        <button type="button" className="button button-quiet" disabled>
+        <button
+          type="button"
+          className="button button-quiet"
+          onClick={actions.back}
+          disabled={!hasRun || dbg.cursor === 0}
+          title="Step back (Shift+F10)"
+        >
+          <StepBackIcon /> Back
+        </button>
+        <button
+          type="button"
+          className="button button-quiet"
+          onClick={actions.step}
+          disabled={hasRun ? dbg.cursor >= dbg.last : !canStart}
+          title="Step to the next line (F10)"
+        >
           <StepIcon /> Step
         </button>
-        <button type="button" className="button" disabled>
-          <PlayIcon /> Play
+        <button
+          type="button"
+          className="button button-quiet"
+          onClick={actions.cont}
+          disabled={hasRun ? finished : !canStart}
+          title="Continue to the next breakpoint (F5)"
+        >
+          <ContinueIcon /> Continue
         </button>
+        {dbg.mode === 'play' ? (
+          <button type="button" className="button" onClick={dbg.pause}>
+            <PauseIcon /> Pause
+          </button>
+        ) : (
+          <button type="button" className="button" onClick={dbg.play} disabled={!hasRun || finished} title="Step automatically; pauses at breakpoints">
+            <PlayIcon /> Play
+          </button>
+        )}
         <label className="sim-speed">
           Speed
-          <select disabled defaultValue="1">
-            <option value="0.5">0.5×</option>
-            <option value="1">1×</option>
-            <option value="2">2×</option>
-            <option value="4">4×</option>
+          <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+            {SPEEDS.map((v) => (
+              <option key={v} value={v}>
+                {v}×
+              </option>
+            ))}
           </select>
         </label>
-        <span className="sim-status muted small">Running is not built yet</span>
+        <span className="sim-status muted small" aria-live="polite">
+          {statusText(run.status, hasRun, dbg.cursor, dbg.last, dbg.mode)}
+        </span>
+      </div>
+      {hasRun && (
+        <input
+          className="sim-scrubber"
+          type="range"
+          min={0}
+          max={Math.max(0, dbg.last)}
+          value={dbg.cursor}
+          onChange={(e) => dbg.seek(Number(e.target.value))}
+          aria-label="Position in the run"
+        />
+      )}
+
+      <div className="debugger">
+        <div className="dbg-side">
+          {algorithm.data && (
+            <CodePanel
+              title={`${algorithm.data.title} · ${runScoring} score`}
+              lines={pseudocode}
+              current={snap?.phase === 'line' ? snap.line : null}
+              finished={snap?.phase === 'done'}
+              breakpoints={breakpoints}
+              onToggle={actions.toggle}
+            />
+          )}
+          {algorithm.error && <LoadError error={algorithm.error} />}
+          {algorithm.data && <VariablesPanel snap={snap} observations={detail.data?.observations.length ?? 0} />}
+        </div>
+
+        <div className="sim-viewport" data-has-scene={Boolean(geometry.data)}>
+          {exp.data && !sceneId && <Empty title="This experiment has no scene configured yet." />}
+          {sceneId && !isLive && (
+            <Empty
+              title="The 3D scene is available in the live app only."
+              detail="The scene's meshes come from OMPL.app, whose license does not allow redistributing them."
+            />
+          )}
+          {geometry.loading && <Empty title="Loading the scene…" />}
+          {geometry.error && <LoadError error={geometry.error} />}
+          {geometry.data && (
+            <Suspense fallback={<Empty title="Loading the 3D viewer…" />}>
+              <SceneView geometry={geometry.data} goalset={goalset.data} track={track} focus={focus} />
+            </Suspense>
+          )}
+        </div>
       </div>
 
-      <div className="sim-viewport" data-has-scene={Boolean(geometry.data)}>
-        {exp.data && !sceneId && <Empty title="This experiment has no scene configured yet." />}
-        {sceneId && !isLive && (
-          <Empty
-            title="The 3D scene is available in the live app only."
-            detail="The scene's meshes come from OMPL.app, whose license does not allow redistributing them."
-          />
-        )}
-        {geometry.loading && <Empty title="Loading the scene…" />}
-        {geometry.error && <LoadError error={geometry.error} />}
-        {geometry.data && (
-          <Suspense fallback={<Empty title="Loading the 3D viewer…" />}>
-            <SceneView geometry={geometry.data} goalset={goalset.data} />
-          </Suspense>
-        )}
-      </div>
+      {run.detail?.summary && (
+        <RunResultStrip
+          result={run.detail.summary}
+          rankings={run.detail.summary.rankings ?? rankingsFromSnapshots(run.snapshots)}
+          t={snap?.vars.t}
+        />
+      )}
 
       {goalset.data && <GoalTable goalset={goalset.data} />}
       {goalset.error && <LoadError error={goalset.error} />}
     </>
   )
+}
+
+function runLabel(r: RunResult): string {
+  const when = new Date(r.created).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
+  const m = r.measures
+  return `${when} · ${r.scoring} · convergence ${(m.convergence * 100).toFixed(0)}%`
+}
+
+function statusText(status: string | null, hasRun: boolean, cursor: number, last: number, mode: Mode): string {
+  if (!hasRun) return status === 'running' ? 'Starting…' : 'No run selected'
+  const where = `Event ${cursor + 1} of ${last + 1}`
+  if (status === 'running') return mode === 'continue' ? `Running… ${where}` : `${where} · still computing`
+  if (status === 'interrupted') return `${where} · interrupted (the server restarted)`
+  if (status === 'error') return `${where} · failed`
+  return where
 }
 
 function Empty({ title, detail }: { title: string; detail?: string }) {
@@ -139,5 +396,48 @@ function GoalTable({ goalset }: { goalset: GoalSet }) {
         </details>
       )}
     </section>
+  )
+}
+
+function groupByGoal(list: ProblemList): [string, ProblemList['problems']][] {
+  const groups = new Map<string, ProblemList['problems']>()
+  for (const p of list.problems) groups.set(p.goal, [...(groups.get(p.goal) ?? []), p])
+  return [...groups.entries()]
+}
+
+function ProblemFacts({ detail }: { detail: ProblemDetail }) {
+  const { problem, observations, observation_sampling } = detail
+  return (
+    <dl className="problem-facts">
+      <div>
+        <dt>True goal</dt>
+        <dd>{problem.goal}</dd>
+      </div>
+      <div>
+        <dt>Path</dt>
+        <dd>
+          {problem.kind === 'optimal' ? 'RRT* (optimal)' : `Detour via ${problem.via?.decoy ?? '?'}`}
+          {problem.kind === 'detour' && problem.length_ratio_to_optimal
+            ? `, ${problem.length_ratio_to_optimal.toFixed(2)}× optimal`
+            : ''}
+        </dd>
+      </div>
+      <div>
+        <dt>Length</dt>
+        <dd>{problem.length.toFixed(1)}</dd>
+      </div>
+      <div>
+        <dt>Observations</dt>
+        <dd>
+          {observations.length} <span className="muted">({observation_sampling})</span>
+        </dd>
+      </div>
+      {!problem.solved && (
+        <div>
+          <dt>Note</dt>
+          <dd className="warn">The planner did not reach the goal exactly</dd>
+        </div>
+      )}
+    </dl>
   )
 }

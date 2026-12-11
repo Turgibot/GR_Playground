@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
-import type { GoalSet, SceneGeometry } from '../api/types'
+import type { GoalSet, Observation, Pose, SceneGeometry } from '../api/types'
 import { usePersistentState } from '../hooks/usePersistentState'
 
 type View = '3d' | 'top' | 'bottom'
@@ -17,6 +17,27 @@ const COLORS = {
   edge: '#1c2230',
   start: '#2f6fe0',
   goal: '#e8590c',
+  path: '#c92a2a',
+  observation: '#7048e8',
+  via: '#0c8599',
+  current: '#f59f00',
+  plan: '#2b8a3e',
+  planCurrent: '#e67700',
+}
+
+/** An observed path to draw: the full path, the observations on it, and (for detours) the via point. */
+export type Track = {
+  goal: string
+  path: Pose[]
+  observations: Observation[]
+  via?: { decoy: string; pose: Pose }
+}
+
+/** What the debugger is looking at: the current observation and the plans of the current step. */
+export type Focus = {
+  /** Observations 1..t have been seen; t is the current one (0 or null: none yet). */
+  t: number | null
+  plans: { key: string; poses: Pose[]; emphasis: boolean }[]
 }
 
 /**
@@ -63,9 +84,13 @@ type Display = { showUpper: boolean; showLower: boolean; showLabels: boolean; op
 type Handles = {
   setView: (v: View) => void
   applyDisplay: (d: Display) => void
+  setTrack: (t: Track | null) => void
+  setFocus: (f: Focus | null) => void
 }
 
-export default function SceneView({ geometry, goalset }: { geometry: SceneGeometry; goalset: GoalSet | null }) {
+type Props = { geometry: SceneGeometry; goalset: GoalSet | null; track?: Track | null; focus?: Focus | null }
+
+export default function SceneView({ geometry, goalset, track = null, focus = null }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const handles = useRef<Handles | null>(null)
   const [showUpper, setShowUpper] = usePersistentState('scene.showUpper', true)
@@ -153,6 +178,7 @@ export default function SceneView({ geometry, goalset }: { geometry: SceneGeomet
     // Robot at the start and at every goal.
     const labels: CSS2DObject[] = []
     const robots: THREE.Mesh[] = []
+    const labelByName = new Map<string, HTMLElement>()
     if (goalset) {
       const robotGeom = new THREE.BufferGeometry()
       robotGeom.setAttribute('position', new THREE.Float32BufferAttribute(geometry.robot, 3))
@@ -178,6 +204,7 @@ export default function SceneView({ geometry, goalset }: { geometry: SceneGeomet
         el.className = `scene-label scene-label-${item.kind}`
         el.textContent = item.label
         el.title = `${item.label}: (${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)})`
+        labelByName.set(item.label, el)
         const label = new CSS2DObject(el)
         label.position.set(0, 0, 28)
         mesh.add(label)
@@ -241,7 +268,16 @@ export default function SceneView({ geometry, goalset }: { geometry: SceneGeomet
     resize()
     setView('3d')
 
+    // Observed path overlay, replaced in place so the camera stays where it is.
+    const trackGroup = new THREE.Group()
+    scene.add(trackGroup)
+    const trackLabels: CSS2DObject[] = []
+    const obsMeshes: { index: number; mesh: THREE.Mesh; label: CSS2DObject }[] = []
+    let labelsOn = true
+    let lastFocus: Focus | null = null
+
     const applyDisplay = (d: Display) => {
+      labelsOn = d.showLabels
       upper.visible = d.showUpper
       lower.visible = d.showLower
       for (const m of envMaterials) {
@@ -252,13 +288,132 @@ export default function SceneView({ geometry, goalset }: { geometry: SceneGeomet
       }
       // The label renderer only checks a label's own flag, not its ancestors'.
       labels.forEach((l, i) => (l.visible = d.showLabels && (robots[i].parent?.visible ?? true)))
+      for (const l of trackLabels) l.visible = d.showLabels
       render()
     }
 
-    handles.current = { setView, applyDisplay }
+    const clearTrack = () => {
+      trackGroup.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.geometry.dispose()
+          ;(o.material as THREE.Material).dispose()
+        }
+      })
+      for (const l of trackLabels) l.element.remove()
+      trackLabels.length = 0
+      obsMeshes.length = 0
+      trackGroup.clear()
+      labelByName.forEach((el) => el.classList.remove('scene-label-target'))
+    }
+    const setTrack = (t: Track | null) => {
+      clearTrack()
+      if (t && t.path.length >= 2) {
+        const curve = new THREE.CurvePath<THREE.Vector3>()
+        for (let i = 0; i + 1 < t.path.length; i++) {
+          curve.add(new THREE.LineCurve3(new THREE.Vector3(...t.path[i].slice(0, 3)), new THREE.Vector3(...t.path[i + 1].slice(0, 3))))
+        }
+        const tube = new THREE.TubeGeometry(curve, Math.max(64, t.path.length * 16), size / 400, 6, false)
+        trackGroup.add(new THREE.Mesh(tube, new THREE.MeshStandardMaterial({ color: COLORS.path, roughness: 0.5 })))
+
+        const dot = new THREE.SphereGeometry(size / 160, 16, 12)
+        for (const o of t.observations) {
+          const m = new THREE.Mesh(dot.clone(), new THREE.MeshStandardMaterial({ color: COLORS.observation, roughness: 0.4 }))
+          m.position.set(o.pose[0], o.pose[1], o.pose[2])
+          trackGroup.add(m)
+          const el = document.createElement('div')
+          el.className = 'scene-label scene-label-obs'
+          el.textContent = String(o.index)
+          const l = new CSS2DObject(el)
+          l.visible = labelsOn
+          l.position.set(0, 0, size / 90)
+          m.add(l)
+          trackLabels.push(l)
+          obsMeshes.push({ index: o.index, mesh: m, label: l })
+        }
+        dot.dispose()
+
+        if (t.via) {
+          const v = new THREE.Mesh(new THREE.OctahedronGeometry(size / 110), new THREE.MeshStandardMaterial({ color: COLORS.via }))
+          v.position.set(t.via.pose[0], t.via.pose[1], t.via.pose[2])
+          trackGroup.add(v)
+          const el = document.createElement('div')
+          el.className = 'scene-label scene-label-via'
+          el.textContent = `via (near ${t.via.decoy})`
+          const l = new CSS2DObject(el)
+          l.visible = labelsOn
+          l.position.set(0, 0, -size / 70)
+          v.add(l)
+          trackLabels.push(l)
+        }
+        labelByName.get(t.goal)?.classList.add('scene-label-target')
+      }
+      applyFocus(lastFocus)
+    }
+
+    // Plans of the current step, as tubes cached by key (stepping reuses them).
+    const planGroup = new THREE.Group()
+    scene.add(planGroup)
+    const planCache = new Map<string, THREE.Mesh>()
+    const planMat = new THREE.MeshStandardMaterial({ color: COLORS.plan, roughness: 0.6, transparent: true, opacity: 0.45 })
+    const planMatEm = new THREE.MeshStandardMaterial({ color: COLORS.planCurrent, roughness: 0.4 })
+    disposables.push(planMat, planMatEm)
+    const clearPlans = () => {
+      planCache.forEach((m) => m.geometry.dispose())
+      planCache.clear()
+      planGroup.clear()
+    }
+    const planMesh = (key: string, poses: Pose[], emphasis: boolean) => {
+      const k = `${key}|${emphasis}`
+      let mesh = planCache.get(k)
+      if (!mesh) {
+        const curve = new THREE.CurvePath<THREE.Vector3>()
+        for (let i = 0; i + 1 < poses.length; i++) {
+          curve.add(new THREE.LineCurve3(new THREE.Vector3(...poses[i].slice(0, 3)), new THREE.Vector3(...poses[i + 1].slice(0, 3))))
+        }
+        const radius = emphasis ? size / 330 : size / 650
+        mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(32, poses.length * 12), radius, 6, false), emphasis ? planMatEm : planMat)
+        mesh.renderOrder = emphasis ? 3 : 1
+        planCache.set(k, mesh)
+        planGroup.add(mesh)
+      }
+      return mesh
+    }
+
+    const applyFocus = (f: Focus | null) => {
+      lastFocus = f
+      const t = f?.t ?? 0
+      for (const { index, mesh, label } of obsMeshes) {
+        const mat = mesh.material as THREE.MeshStandardMaterial
+        const seen = !f || index <= t
+        const current = Boolean(f) && index === t
+        mat.color.set(current ? COLORS.current : COLORS.observation)
+        mat.transparent = !seen
+        mat.opacity = seen ? 1 : 0.3
+        mesh.scale.setScalar(current ? 1.8 : 1)
+        label.element.classList.toggle('scene-label-unseen', !seen)
+        label.element.classList.toggle('scene-label-current', current)
+      }
+      const shown = new Set<THREE.Mesh>()
+      for (const p of f?.plans ?? []) if (p.poses.length >= 2) shown.add(planMesh(p.key, p.poses, p.emphasis))
+      planGroup.children.forEach((m) => (m.visible = shown.has(m as THREE.Mesh)))
+      if (planCache.size > 400) {
+        for (const [k, m] of planCache) {
+          if (!shown.has(m)) {
+            m.geometry.dispose()
+            planGroup.remove(m)
+            planCache.delete(k)
+          }
+        }
+      }
+      render()
+    }
+
+    handles.current = { setView, applyDisplay, setTrack, setFocus: applyFocus }
 
     return () => {
       handles.current = null
+      clearTrack()
+      clearPlans()
       observer.disconnect()
       controls.dispose()
       disposables.forEach((d) => d.dispose())
@@ -267,6 +422,14 @@ export default function SceneView({ geometry, goalset }: { geometry: SceneGeomet
       host.removeChild(labelRenderer.domElement)
     }
   }, [geometry, goalset])
+
+  useEffect(() => {
+    handles.current?.setTrack(track)
+  }, [track, geometry, goalset])
+
+  useEffect(() => {
+    handles.current?.setFocus(focus)
+  }, [focus, geometry, goalset])
 
   // Display options, applied without rebuilding.
   useEffect(() => {

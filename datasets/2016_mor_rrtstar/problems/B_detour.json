@@ -1,0 +1,127 @@
+{
+ "id": "B_detour",
+ "goal": "B",
+ "kind": "detour",
+ "solved": true,
+ "length": 812.6320822300457,
+ "position_length": 811.6128634587083,
+ "length_ratio_to_optimal": 2.6844815798472266,
+ "path": [
+  [
+   -433.8,
+   62.1,
+   70.57,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  [
+   -125.1567,
+   328.7823,
+   68.6503,
+   -0.2263,
+   0.018,
+   -0.2121,
+   0.9505
+  ],
+  [
+   -95.8019,
+   349.6662,
+   70.0009,
+   -0.3815,
+   0.1366,
+   -0.2095,
+   0.8899
+  ],
+  [
+   -71.2684,
+   366.4852,
+   70.5716,
+   -0.3729,
+   0.1563,
+   -0.1732,
+   0.8981
+  ],
+  [
+   -12.511,
+   405.209,
+   70.57,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  [
+   -263.4,
+   312.3,
+   70.57,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ]
+ ],
+ "via": {
+  "decoy": "C",
+  "pose": [
+   -12.511,
+   405.209,
+   70.57,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "path_index": 4
+ },
+ "decoy_selection": {
+  "estimated_ratio": 2.96,
+  "candidates": [
+   {
+    "decoy": "C",
+    "estimated_ratio": 2.96
+   },
+   {
+    "decoy": "D",
+    "estimated_ratio": 4.888
+   },
+   {
+    "decoy": "A",
+    "estimated_ratio": 5.014
+   },
+   {
+    "decoy": "E",
+    "estimated_ratio": 5.189
+   },
+   {
+    "decoy": "F",
+    "estimated_ratio": 6.359
+   }
+  ]
+ },
+ "generator": {
+  "legs": [
+   {
+    "planner": "RRTstar",
+    "time_limit": 300.0,
+    "simplify": true,
+    "check_resolution": 0.002,
+    "seed": 2060,
+    "planning_time": 300.01316158287227
+   },
+   {
+    "planner": "RRTstar",
+    "time_limit": 300.0,
+    "simplify": true,
+    "check_resolution": 0.002,
+    "seed": 2061,
+    "planning_time": 300.0605342471972
+   }
+  ]
+ },
+ "dense_check": {
+  "step": 2.0,
+  "invalid_points": 1
+ }
+}

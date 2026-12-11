@@ -38,3 +38,16 @@ def test_goalset_poses_are_valid(cubicles):
         gs = json.loads(path.read_text(encoding="utf-8"))
         for item in [gs["start"], *gs["goals"]]:
             assert cubicles.is_valid(tuple(item["pose"])), f"{path.name}: {item['label']} is in collision"
+
+
+def test_dataset_observations_are_collision_free(cubicles):
+    """The recognizer plans from every observation, so none may be in collision."""
+    from gr_server.engine.observations import SAMPLING_OPTIONS, sample
+    from gr_server.paths import DATASETS_DIR
+
+    diag = float(np.linalg.norm(cubicles.bounds_max - cubicles.bounds_min))
+    for problem_file in DATASETS_DIR.glob("*/problems/*.json"):
+        problem = json.loads(problem_file.read_text(encoding="utf-8"))
+        for opt in SAMPLING_OPTIONS:
+            for o in sample(problem["path"], opt["id"], bounds_diagonal=diag):
+                assert cubicles.is_valid(tuple(o["pose"])), f"{problem_file.parent.parent.name}/{problem['id']} {opt['id']} #{o['index']}"
