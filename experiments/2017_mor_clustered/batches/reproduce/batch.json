@@ -1,0 +1,81 @@
+{
+ "batch": "reproduce",
+ "experiment": "2017_mor_clustered",
+ "started": "2026-12-11T13:10:57+00:00",
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "repeats": 3,
+ "variants": [
+  {
+   "id": "baseline",
+   "options": {
+    "recompute": "always",
+    "prune": "never",
+    "scoring": "ratio"
+   }
+  },
+  {
+   "id": "no_recompute",
+   "options": {
+    "recompute": "never",
+    "prune": "never",
+    "scoring": "ratio"
+   }
+  },
+  {
+   "id": "recompute",
+   "options": {
+    "recompute": "closest_plan",
+    "prune": "never",
+    "scoring": "ratio"
+   }
+  },
+  {
+   "id": "prune",
+   "options": {
+    "recompute": "always",
+    "prune": "angle",
+    "scoring": "ratio"
+   }
+  },
+  {
+   "id": "both",
+   "options": {
+    "recompute": "closest_plan",
+    "prune": "angle",
+    "scoring": "ratio"
+   }
+  }
+ ],
+ "problems": 380,
+ "config": {
+  "recognizer": "online_goal_recognition",
+  "scoring": "ratio",
+  "planner": "TRRT",
+  "planner_time_limit": 1.0,
+  "planner_simplify": true,
+  "planner_check_resolution": 0.01,
+  "cost": "path_length",
+  "tie_break": "goal_order",
+  "difference_epsilon": 1.0,
+  "prune_angle": 120.0,
+  "observation_sampling": "spacing:0.02",
+  "recompute": "always",
+  "prune": "never",
+  "scene": "cubicles",
+  "goalset": "2017_mor_clustered",
+  "observations": "2017_mor_clustered_rrtstar"
+ },
+ "workers": 15,
+ "git_commit": "70c54424c208e50f299e956e5fb33941bf100029",
+ "machine": {
+  "cpu": "x86_64",
+  "cpus": 32,
+  "python": "3.11.15"
+ },
+ "finished": "2026-12-12T03:54:56+00:00",
+ "git_commit_note": "The runs used the working tree that was committed as this commit; the batch started while it was uncommitted on top of 05f3454, which batch_runs recorded at the time."
+}
