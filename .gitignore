@@ -11,3 +11,6 @@ docs/*.pdf
 
 # Recorded runs (outputs; which to keep is decided later)
 experiments/*/runs/
+
+# Batch logs
+*.log

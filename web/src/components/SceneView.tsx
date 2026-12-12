@@ -37,7 +37,10 @@ export type Track = {
 export type Focus = {
   /** Observations 1..t have been seen; t is the current one (0 or null: none yet). */
   t: number | null
-  plans: { key: string; poses: Pose[]; emphasis: boolean }[]
+  /** stale: a plan left from an earlier observation (drawn fainter). */
+  plans: { key: string; poses: Pose[]; emphasis: boolean; stale?: boolean }[]
+  /** Goals no longer considered (drawn faded). */
+  pruned?: string[]
 }
 
 /**
@@ -179,6 +182,7 @@ export default function SceneView({ geometry, goalset, track = null, focus = nul
     const labels: CSS2DObject[] = []
     const robots: THREE.Mesh[] = []
     const labelByName = new Map<string, HTMLElement>()
+    const goalMaterial = new Map<string, THREE.MeshStandardMaterial>()
     if (goalset) {
       const robotGeom = new THREE.BufferGeometry()
       robotGeom.setAttribute('position', new THREE.Float32BufferAttribute(geometry.robot, 3))
@@ -192,6 +196,7 @@ export default function SceneView({ geometry, goalset, track = null, focus = nul
         const mat = new THREE.MeshStandardMaterial({ color: item.color, roughness: 0.6 })
         disposables.push(mat)
         const mesh = new THREE.Mesh(robotGeom, mat)
+        if (item.kind === 'goal') goalMaterial.set(item.label, mat)
         const [x, y, z, qx, qy, qz, qw] = item.pose
         mesh.position.set(x, y, z)
         mesh.quaternion.set(qx, qy, qz, qw)
@@ -323,6 +328,10 @@ export default function SceneView({ geometry, goalset, track = null, focus = nul
           const el = document.createElement('div')
           el.className = 'scene-label scene-label-obs'
           el.textContent = String(o.index)
+          // With many observations, number every fifth (and the last); the current one always shows.
+          if (t.observations.length > 20 && o.index % 5 !== 0 && o.index !== t.observations.length) {
+            el.classList.add('scene-label-minor')
+          }
           const l = new CSS2DObject(el)
           l.visible = labelsOn
           l.position.set(0, 0, size / 90)
@@ -356,14 +365,15 @@ export default function SceneView({ geometry, goalset, track = null, focus = nul
     const planCache = new Map<string, THREE.Mesh>()
     const planMat = new THREE.MeshStandardMaterial({ color: COLORS.plan, roughness: 0.6, transparent: true, opacity: 0.45 })
     const planMatEm = new THREE.MeshStandardMaterial({ color: COLORS.planCurrent, roughness: 0.4 })
-    disposables.push(planMat, planMatEm)
+    const planMatStale = new THREE.MeshStandardMaterial({ color: COLORS.plan, roughness: 0.6, transparent: true, opacity: 0.18 })
+    disposables.push(planMat, planMatEm, planMatStale)
     const clearPlans = () => {
       planCache.forEach((m) => m.geometry.dispose())
       planCache.clear()
       planGroup.clear()
     }
-    const planMesh = (key: string, poses: Pose[], emphasis: boolean) => {
-      const k = `${key}|${emphasis}`
+    const planMesh = (key: string, poses: Pose[], emphasis: boolean, stale: boolean) => {
+      const k = `${key}|${emphasis}|${stale}`
       let mesh = planCache.get(k)
       if (!mesh) {
         const curve = new THREE.CurvePath<THREE.Vector3>()
@@ -371,7 +381,8 @@ export default function SceneView({ geometry, goalset, track = null, focus = nul
           curve.add(new THREE.LineCurve3(new THREE.Vector3(...poses[i].slice(0, 3)), new THREE.Vector3(...poses[i + 1].slice(0, 3))))
         }
         const radius = emphasis ? size / 330 : size / 650
-        mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(32, poses.length * 12), radius, 6, false), emphasis ? planMatEm : planMat)
+        const mat = emphasis ? planMatEm : stale ? planMatStale : planMat
+        mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(32, poses.length * 12), radius, 6, false), mat)
         mesh.renderOrder = emphasis ? 3 : 1
         planCache.set(k, mesh)
         planGroup.add(mesh)
@@ -394,7 +405,16 @@ export default function SceneView({ geometry, goalset, track = null, focus = nul
         label.element.classList.toggle('scene-label-current', current)
       }
       const shown = new Set<THREE.Mesh>()
-      for (const p of f?.plans ?? []) if (p.poses.length >= 2) shown.add(planMesh(p.key, p.poses, p.emphasis))
+      for (const p of f?.plans ?? []) {
+        if (p.poses.length >= 2) shown.add(planMesh(p.key, p.poses, p.emphasis, Boolean(p.stale)))
+      }
+      const pruned = new Set(f?.pruned ?? [])
+      goalMaterial.forEach((mat, label) => {
+        const out = pruned.has(label)
+        mat.transparent = out
+        mat.opacity = out ? 0.25 : 1
+        labelByName.get(label)?.classList.toggle('scene-label-pruned', out)
+      })
       planGroup.children.forEach((m) => (m.visible = shown.has(m as THREE.Mesh)))
       if (planCache.size > 400) {
         for (const [k, m] of planCache) {

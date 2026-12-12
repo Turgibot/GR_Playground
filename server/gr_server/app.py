@@ -46,6 +46,11 @@ def list_experiments() -> list[dict]:
     items = []
     for eid in experiment_ids():
         exp = _read_json(EXPERIMENTS_DIR / eid / "experiment.json")
+        pub_path = EXPERIMENTS_DIR / eid / "published.json"
+        published = None
+        if pub_path.is_file():
+            tables = _read_json(pub_path).get("tables") or []
+            published = "numbers" if any(t.get("kind", "measures") == "measures" for t in tables) else "figures"
         items.append(
             {
                 "id": exp["id"],
@@ -53,6 +58,8 @@ def list_experiments() -> list[dict]:
                 "kind": exp.get("kind", "custom"),
                 "year": exp.get("paper", {}).get("year"),
                 "summary": exp.get("summary", ""),
+                # What the paper reports: "numbers" (a table comparable with our results), "figures", or None.
+                "published": published,
             }
         )
     return items
@@ -83,10 +90,25 @@ def list_runs(experiment_id: str) -> list[dict]:
     ]
 
 
+@app.get("/api/experiments/{experiment_id}/results")
+def get_results(experiment_id: str) -> dict:
+    """All finished runs of the experiment, as mean and standard deviation per variant."""
+    from .engine.recognizers import RECOGNIZERS
+    from .engine.results import experiment_results
+
+    exp_dir = _experiment_dir(experiment_id)
+    cfg = _read_json(exp_dir / "experiment.json").get("config", {})
+    rec = RECOGNIZERS[cfg.get("recognizer", "online_goal_mirroring")]
+    ds_index = DATASETS_DIR / str(cfg.get("observations")) / "dataset.json"
+    total = len(_read_json(ds_index)["problems"]) if cfg.get("observations") and ds_index.is_file() else None
+    return experiment_results(exp_dir, rec, total)
+
+
 @app.get("/api/experiments/{experiment_id}/algorithm")
 def get_algorithm(experiment_id: str) -> dict:
-    """The recognizer the experiment runs, its resolved settings, and its pseudocode."""
+    """The recognizer the experiment runs: settings, options a run can choose, variables view, pseudocode."""
     from .engine.recognizers import RECOGNIZERS
+    from .engine.recognizers.base import option_combinations
     from .engine.runner import DEFAULTS, resolve_config
 
     _experiment_dir(experiment_id)
@@ -101,11 +123,17 @@ def get_algorithm(experiment_id: str) -> dict:
         "config": cfg,
         "defaults": DEFAULTS,
         "options": rec.OPTIONS,
-        "pseudocode": {scoring: rec.pseudocode(scoring) for scoring in rec.OPTIONS["scoring"]},
+        "presets": rec.PRESETS,
+        "view": rec.VIEW,
+        # One listing per combination of options (they change some lines' text).
+        "pseudocode": [
+            {"options": combo, "lines": rec.pseudocode({**cfg, **combo})}
+            for combo in option_combinations(rec.OPTIONS)
+        ],
     }
 
 
-RUN_ID = re.compile(r"^[0-9]{8}-[0-9]{6}-[A-Za-z0-9_]+-[a-z]+-[0-9a-f]{4}$")
+RUN_ID = re.compile(r"^[0-9]{8}-[0-9]{6}-[A-Za-z0-9_]+-[a-z_]+-[0-9a-f]{4}$")
 
 
 def _run_dir(experiment_id: str, run_id: str) -> Path:
@@ -276,6 +304,7 @@ def static_routes() -> list[str]:
         if (EXPERIMENTS_DIR / eid / "published.json").is_file():
             routes.append(f"/api/experiments/{eid}/published")
         routes.append(f"/api/experiments/{eid}/runs")
+        routes.append(f"/api/experiments/{eid}/results")
         runs = EXPERIMENTS_DIR / eid / "runs"
         for rdir in sorted(runs.iterdir()) if runs.is_dir() else []:
             if (rdir / "summary.json").is_file():  # finished runs only

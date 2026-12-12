@@ -36,7 +36,8 @@ def test_validity(cubicles):
 def test_goalset_poses_are_valid(cubicles):
     for path in (SCENES_DIR / "cubicles" / "goalsets").glob("*.json"):
         gs = json.loads(path.read_text(encoding="utf-8"))
-        for item in [gs["start"], *gs["goals"]]:
+        items = gs["points"] if "points" in gs else [gs["start"], *gs["goals"]]
+        for item in items:
             assert cubicles.is_valid(tuple(item["pose"])), f"{path.name}: {item['label']} is in collision"
 
 

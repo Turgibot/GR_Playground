@@ -48,3 +48,16 @@ export function usePersistentState<T>(key: string, initial: T): readonly [T, Dis
 
   return [value, setValue] as const
 }
+
+/** Store a value another page reads with usePersistentState (e.g. to open a run there). */
+export function writePersistent<T>(key: string, value: T): void {
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify(value))
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function readPersistent<T>(key: string, initial: T): T {
+  return read(PREFIX + key, initial)
+}

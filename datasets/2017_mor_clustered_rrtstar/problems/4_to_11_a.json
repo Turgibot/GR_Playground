@@ -1,0 +1,45 @@
+{
+ "id": "4_to_11_a",
+ "start": "4",
+ "goal": "11",
+ "kind": "rrtstar",
+ "solved": true,
+ "length": 204.0050178304446,
+ "position_length": 204.0050178304446,
+ "path": [
+  [
+   25.0,
+   419.1,
+   70.57,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  [
+   -18.88,
+   219.87,
+   70.57,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ]
+ ],
+ "generator": {
+  "planner": "RRTstar",
+  "time_limit": 300.0,
+  "simplify": true,
+  "check_resolution": 0.002,
+  "seed": 33017,
+  "planning_time": 300.07927067019045
+ },
+ "dense_check": {
+  "step": 2.0,
+  "invalid_points": 0
+ },
+ "reused_from": {
+  "dataset": "2017_mor_scattered_rrtstar",
+  "problem": "4_to_11_a"
+ }
+}

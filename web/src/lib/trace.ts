@@ -3,27 +3,29 @@
 
 import type { PlanRecord, TraceEvent } from '../api/types'
 
+export type GoalValue = number | null | boolean
+
 export type GoalState = {
-  ideal_cost?: number | null
-  suffix_cost?: number | null
-  score?: number
-  P?: number
-  rank?: number
+  /** The goal's variables (null: infinite, i.e. no plan). */
+  values: Record<string, GoalValue | undefined>
   /** The loop iteration t at which each value was last assigned (to mark values left from an earlier t). */
-  at: Partial<Record<'suffix_cost' | 'score' | 'P' | 'rank', number>>
+  at: Record<string, number>
 }
 
+/** The recognizer's variables; which ones exist depends on the recognizer. */
 export type Vars = {
+  /** Goals still considered (2017: pruned goals leave G). */
   G?: string[]
+  /** Every goal, in goal order (when G can shrink). */
+  goal_labels?: string[]
   T?: number
   true_goal?: string
   g?: string
   t?: number
   observation?: number[]
-  delta?: number | null
   ranking?: string[]
   true_rank?: number
-}
+} & Record<string, unknown>
 
 export type Snapshot = {
   seq: number
@@ -67,10 +69,10 @@ function step(prev: Snapshot, e: TraceEvent): Snapshot {
   }
   const t = vars.t
   for (const [g, ch] of Object.entries(e.changes.goals ?? {})) {
-    const next: GoalState = { ...goals[g], ...ch, at: { ...goals[g]?.at } }
+    const next: GoalState = { values: { ...goals[g]?.values, ...ch }, at: { ...goals[g]?.at } }
     for (const k of Object.keys(ch)) {
       changed.add(`goals.${g}.${k}`)
-      if (k !== 'ideal_cost' && t !== undefined) next.at[k as keyof GoalState['at']] = t
+      if (t !== undefined) next.at[k] = t
     }
     goals[g] = next
   }
@@ -116,13 +118,33 @@ export function rankingsFromSnapshots(snaps: Snapshot[]): string[][] {
   return out
 }
 
-/** The plans to draw at a snapshot: the phase's plans so far, the current goal's emphasized. */
-export function visiblePlans(s: Snapshot): { plan: PlanRecord; emphasis: boolean }[] {
-  const inLoop = s.vars.t !== undefined
-  const source = inLoop
-    ? Object.values(s.suffixPlans).filter((p) => p.t === s.vars.t)
-    : Object.values(s.idealPlans)
-  // Inside the loops over goals (lines 1-2, 5-7) the plan for the current g stands out.
-  const perGoal = s.phase === 'line' && s.line !== 3 && s.line !== 4 && s.line !== 8
-  return source.map((plan) => ({ plan, emphasis: perGoal && plan.goal === s.vars.g }))
+/** Goals pruned so far (their `pruned` value is the t at which). */
+export function prunedGoals(s: Snapshot): string[] {
+  return Object.entries(s.goals)
+    .filter(([, g]) => typeof g.values.pruned === 'number')
+    .map(([label]) => label)
+}
+
+/**
+ * The plans to draw at a snapshot. Before the loop over observations: the ideal
+ * plans. In it: each goal's latest suffix; one left from an earlier t is stale
+ * (not recomputed yet). Pruned goals have none. Inside a loop over goals
+ * (`goalLoopLines`) the plan of the current g stands out.
+ */
+export function visiblePlans(
+  s: Snapshot,
+  goalLoopLines: Set<number>,
+): { plan: PlanRecord; emphasis: boolean; stale: boolean }[] {
+  const t = s.vars.t
+  const pruned = new Set(prunedGoals(s))
+  const source =
+    t === undefined
+      ? Object.values(s.idealPlans)
+      : Object.values(s.suffixPlans).filter((p) => p.t !== null && p.t <= t && !pruned.has(p.goal))
+  const perGoal = s.phase === 'line' && s.line !== null && goalLoopLines.has(s.line)
+  return source.map((plan) => ({
+    plan,
+    emphasis: perGoal && plan.goal === s.vars.g,
+    stale: t !== undefined && plan.t !== t,
+  }))
 }

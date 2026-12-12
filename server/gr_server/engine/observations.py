@@ -75,5 +75,6 @@ def sample(poses, method: str, bounds_diagonal: float | None = None) -> list[dic
 SAMPLING_OPTIONS = [
     {"id": "even:10", "label": "10 points evenly spaced along the path (2016 worked example)"},
     {"id": "spacing:0.01", "label": "A point every 1% of the scene diagonal (OMPL interpolation)"},
+    {"id": "spacing:0.02", "label": "A point every 2% of the scene diagonal (2017: matches the paper's call counts)"},
     {"id": "waypoints", "label": "The planner's waypoints"},
 ]

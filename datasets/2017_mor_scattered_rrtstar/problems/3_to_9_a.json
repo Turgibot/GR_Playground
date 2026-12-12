@@ -1,0 +1,41 @@
+{
+ "id": "3_to_9_a",
+ "start": "3",
+ "goal": "9",
+ "kind": "rrtstar",
+ "solved": true,
+ "length": 453.8190556818874,
+ "position_length": 453.8190556818874,
+ "path": [
+  [
+   -263.4,
+   312.3,
+   70.57,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  [
+   -298.88,
+   -140.13,
+   70.57,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ]
+ ],
+ "generator": {
+  "planner": "RRTstar",
+  "time_limit": 300.0,
+  "simplify": true,
+  "check_resolution": 0.002,
+  "seed": 22817,
+  "planning_time": 300.08152372110635
+ },
+ "dense_check": {
+  "step": 2.0,
+  "invalid_points": 0
+ }
+}

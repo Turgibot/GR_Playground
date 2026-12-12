@@ -33,4 +33,19 @@ def test_problem_has_ten_observations_ending_at_goal():
 
 
 def test_unknown_problem_is_404():
-    assert client.get("/api/experiments/2017_mor/problems").status_code == 404
+    assert client.get("/api/experiments/2016_mor/problems/Z_optimal").status_code == 404
+    assert client.get("/api/experiments/2016_mor/problems/..%2Fdataset").status_code == 404
+
+
+def test_algorithm_lists_options_and_a_listing_per_combination():
+    d = client.get("/api/experiments/2017_mor/algorithm").json()
+    assert d["recognizer"] == "online_goal_recognition"
+    assert set(d["options"]) == {"recompute", "prune", "scoring"}
+    assert {p["id"] for p in d["presets"]} == {"baseline", "no_recompute", "recompute", "prune", "both"}
+    assert len(d["pseudocode"]) == 3 * 2 * 2
+    assert all(any(l["goal_loop"] for l in p["lines"]) for p in d["pseudocode"])
+
+
+def test_runs_reject_settings_that_are_not_per_run():
+    r = client.post("/api/live/experiments/2016_mor/runs", json={"problem": "A_optimal", "config": {"observations": "../x"}})
+    assert r.status_code == 400

@@ -14,7 +14,7 @@ baseline for comparisons.
 
 | Path | What it is |
 | --- | --- |
-| `scenes/<id>/` | Scene definitions (`scene.json`) and goal sets (`goalsets/*.json`: start and goals). |
+| `scenes/<id>/` | Scene definitions (`scene.json`) and goal sets (`goalsets/*.json`: a start and goals, or a set of points that are each a start and a goal). |
 | `datasets/<id>/` | Generated observed paths (`dataset.json` + `problems/*.json`). Committed, because time-limited planner runs cannot be replayed from a seed. |
 | `experiments/<id>/` | One folder per experiment: `experiment.json` (setup), `published.json` (paper results), later `runs/`. |
 | `server/` | Python API (FastAPI). Serves the experiments; later runs the recognizer and planner. |
@@ -66,6 +66,25 @@ cd server && PYTHONPATH= uv run pytest
 # Generate observed paths for a goal set: an RRT* path to each goal and a detour via a
 # point near another goal (5-minute RRT* runs, in parallel; about 5 minutes in total)
 cd server && uv run python -m gr_server.tools.generate_paths ../scenes/cubicles/goalsets/2016_mor_estimated.json ../datasets/2016_mor_rrtstar --time 300
+```
+
+```sh
+# Place points for a point-set goal set (2017): keep existing points, add spread-out
+# points that a 1 s TRRT plan reaches, or points close to existing ones
+cd server && uv run python -m gr_server.tools.place_points ../scenes/cubicles/goalsets/2017_mor_scattered.json \
+  --id 2017_mor_scattered --title "..." --base ../scenes/cubicles/goalsets/2016_mor_estimated.json --spread 4
+
+# Run every problem of every experiment under every variant: 3 repeats with seed 1, then
+# with seed 2, then seed 3 (9 runs each). One result line per run, no traces, in
+# experiments/<id>/batches/<batch>/runs.jsonl; rerun the same command to resume.
+cd server && uv run python -m gr_server.tools.batch_runs --seeds 1 2 3 --repeats 3 --workers 15
+
+# Generate RRT* paths for every ordered pair of a point set (2017: 2 per pair, 5 minutes each).
+# Problems are written as they finish; rerun the same command to resume. Add --replan-failed
+# to re-check present paths (every 2 units and at every observation) and replan the unsolved
+# or colliding ones with a new seed.
+cd server && uv run python -m gr_server.tools.generate_pair_paths ../scenes/cubicles/goalsets/2017_mor_scattered.json \
+  ../datasets/2017_mor_scattered_rrtstar --per-pair 2 --time 300
 ```
 
 ```sh

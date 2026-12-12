@@ -1,0 +1,99 @@
+{
+  "id": "2017_mor_clustered",
+  "title": "Heuristic online goal recognition: clustered goals",
+  "kind": "paper",
+  "config": {
+    "scene": "cubicles",
+    "goalset": "2017_mor_clustered",
+    "observations": "2017_mor_clustered_rrtstar",
+    "observation_sampling": "spacing:0.02",
+    "recognizer": "online_goal_recognition"
+  },
+  "paper": {
+    "authors": "Mor Vered, Gal A. Kaminka",
+    "title": "Heuristic Online Goal Recognition in Continuous Domains",
+    "venue": "International Joint Conference on Artificial Intelligence (IJCAI)",
+    "year": 2017,
+    "section": "Section 4.3, sensitivity to recognition difficulty (clustered goals)"
+  },
+  "summary": "Section 4.3's harder setting: 9 more points placed close to existing ones, so that heading to either of a close pair looks equally plausible. Every ordered pair of the 20 points is a problem with 19 candidate goals.",
+  "environment": {
+    "name": "OMPL cubicles",
+    "robot": "OMPL default cubicles robot (rigid body, SE(3))",
+    "notes": "Same environment as 2016_mor."
+  },
+  "goals": {
+    "count": 19,
+    "description": "The 11 scattered points and 9 more, each 50 units from one of them at the same height.",
+    "labels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20"
+    ]
+  },
+  "start": "Every point is the start of the problems that leave from it.",
+  "problems": {
+    "count": 380,
+    "description": "Every ordered pair of the 20 points, one RRT* path each (5 minutes). Pairs of the original 11 points reuse the first of their two scattered paths."
+  },
+  "recognizer": {
+    "algorithm": "Online goal recognition (Algorithm 1) with RECOMPUTE and PRUNE",
+    "planner": "TRRT (OMPL), 1 s per call",
+    "cost": "Path length",
+    "score": "score(g) = cost(i_g) / cost(m_g), with m_g the observed prefix followed by a planned or trimmed suffix; P(g|O) is the normalized score.",
+    "variants": [
+      {
+        "id": "baseline",
+        "label": "Baseline (2016 algorithm, recompute always, never prune)"
+      },
+      {
+        "id": "no_recompute",
+        "label": "No Recompute (plan once per goal)"
+      },
+      {
+        "id": "recompute",
+        "label": "Recompute heuristic"
+      },
+      {
+        "id": "prune",
+        "label": "Prune heuristic (120° threshold)"
+      },
+      {
+        "id": "both",
+        "label": "Recompute + Prune"
+      }
+    ]
+  },
+  "metrics": [
+    "convergence",
+    "ranked_first",
+    "planning_time",
+    "planner_calls"
+  ],
+  "unknowns": [
+    "How far the clustered points were from the original ones, and which points got one: here 50 units, from 9 randomly chosen points.",
+    "How the 380 problems were built: here every ordered pair of the 20 points, one path each.",
+    "How observations were taken from a path (the paper reports 20–76 per problem): here a point every 2% of the scene's diagonal, which gives 3–74, mean 28.8 on these paths. The spacing is chosen from the paper's own numbers: Baseline makes |G|·(1 + |O|) planner calls, so its mean calls (265.05 scattered, 516.57 clustered) imply about 25–28 observations per problem (25.5 with 10 goals; 28.4 if the 9 calls of No Recompute are taken as the goal count), and 2% also gives the reported maximum (74 vs. 76). 1% gave twice as many (mean 58).",
+    "The paper's 11 points give 10 candidate goals per problem, but No Recompute averages 9.00 planner calls.",
+    "Line 1 starts the prefix m⁻_g empty; here it starts at the initial pose, so cost(m_g) and cost(i_g) both run from I.",
+    "RECOMPUTE: distance to the whole plan m_g; on the first observation (no υ yet) it recomputes. PRUNE: the angle at the previous observation between o and the old suffix's first move; the last goal is never pruned.",
+    "The paper's No Recompute row reports 9.00 planner calls, which its text calls 'the number of goals', but the same table is headed '10 goals' and the clustered set is '19 potential goals' after adding 9 points, so a problem has 10 goals (every point but the start). No Recompute makes exactly one call per goal (Theorem 2), so 9.00 contradicts 10 goals; it may be a typo or a call that was not counted. Here every point other than the start is a goal, so No Recompute makes 10 calls (19 in the clustered set)."
+  ]
+}

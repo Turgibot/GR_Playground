@@ -90,8 +90,8 @@ export function Home() {
             <div>
               <h3>Look at its results</h3>
               <p>
-                Results shows what the paper reported and, once runs exist, our own results for
-                the loaded experiment.
+                Results averages every run of the loaded experiment per variant (mean and standard
+                deviation), and lists each run.
               </p>
             </div>
             <a className="button" href={hrefFor('results')}>Results</a>
@@ -100,8 +100,8 @@ export function Home() {
             <div>
               <h3>Compare</h3>
               <p>
-                Choose experiments, a baseline and a comparison method to see the differences
-                side by side.
+                Set our runs against what the paper reported (the default baseline) or against
+                other experiments, as tables, differences or charts.
               </p>
             </div>
             <a className="button" href={hrefFor('compare')}>Compare</a>
@@ -118,18 +118,25 @@ export function Home() {
         <ul className="status-list">
           <li data-done="true">The two paper experiments, described from the papers</li>
           <li data-done="true">The results the papers published</li>
-          <li data-done="true">The cubicles scene in 3D, with the observed paths of the 2016 experiment</li>
+          <li data-done="true">The cubicles scene in 3D, with the observed paths of the 2016 and 2017 experiments</li>
           <li data-done="true">
-            Running the 2016 recognizer on one problem and debugging its pseudocode: breakpoints, step, step back,
-            continue, play
+            Running a recognizer on one problem and debugging its pseudocode: breakpoints, step, step back, continue,
+            play
           </li>
-          <li data-done="false">Running all of an experiment's problems and collecting its measures</li>
-          <li data-done="false">The 2017 experiment's recognizer variants</li>
+          <li data-done="true">
+            The 2017 recognizer with its RECOMPUTE and PRUNE heuristics, and the paper&apos;s five variants
+          </li>
+          <li data-done="true">
+            Batch runs of every problem and variant, with several seeds and repeats, and how much the results move
+            from pass to pass
+          </li>
           <li data-done="false">
-            Configuring experiments: scene, goals, start, recognizer, scoring (partly: ratio or difference), planner,
-            cost function
+            Configuring experiments: scene, goals, start, recognizer, planner, cost function (partly: a run chooses
+            the recognizer&apos;s options)
           </li>
-          <li data-done="false">Comparing run results against the baseline</li>
+          <li data-done="true">
+            Results per variant over all runs, and comparing them with the paper or another experiment
+          </li>
         </ul>
       </section>
     </article>

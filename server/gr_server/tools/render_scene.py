@@ -42,10 +42,14 @@ def draw_level(ax, scene, upper: bool, goalset: dict, paths: dict) -> None:
     mid = (lv["slab_top_z"] + lv["slab_bottom_z"]) / 2
     on_level = (lambda z: z >= mid) if upper else (lambda z: z <= mid)
 
-    for label, pose, color in [("start", goalset["start"]["pose"], "#1f4fd1")] + [
-        (g["label"], g["pose"], "#e8590c") for g in goalset["goals"]
-    ]:
-        visible = on_level(pose[2]) or label == "E"  # E hangs in the opening: shown in both views
+    markers = (
+        [(p["label"], p["pose"], "#e8590c") for p in goalset["points"]]
+        if "points" in goalset
+        else [("start", goalset["start"]["pose"], "#1f4fd1")] + [(g["label"], g["pose"], "#e8590c") for g in goalset["goals"]]
+    )
+    for label, pose, color in markers:
+        # Points in the opening between the floors (like 2016's E) are shown in both views.
+        visible = on_level(pose[2]) or lv["slab_bottom_z"] < pose[2] < lv["slab_top_z"]
         if not visible:
             continue
         foot = scene.robot_triangles_at(tuple(pose))[:, :, :2]
@@ -82,6 +86,8 @@ def main() -> None:
     scene = load_scene(goalset["scene"])
 
     paths = {}
+    if args.paths and "points" in goalset:
+        raise SystemExit("--paths needs a goal set with a start (a point set has none)")
     if args.paths:
         from ..engine.planning import PlannerOptions, plan, seed_process
 

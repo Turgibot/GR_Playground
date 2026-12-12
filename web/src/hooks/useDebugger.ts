@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RunStatus } from '../api/types'
 import type { Focus } from '../components/SceneView'
-import { type Snapshot, visiblePlans } from '../lib/trace'
+import { prunedGoals, type Snapshot, visiblePlans } from '../lib/trace'
 
 export type Mode = 'paused' | 'continue' | 'play'
 
@@ -94,16 +94,18 @@ export function useDebugger(
 }
 
 /** What the 3D view should show for a snapshot (plan keys are unique per run, for its tube cache). */
-export function useFocus(snap: Snapshot | null, runId: string | null): Focus | null {
+export function useFocus(snap: Snapshot | null, runId: string | null, goalLoopLines: Set<number>): Focus | null {
   return useMemo(() => {
     if (!snap || !runId) return null
     return {
       t: snap.vars.t ?? null,
-      plans: visiblePlans(snap).map(({ plan, emphasis }) => ({
+      plans: visiblePlans(snap, goalLoopLines).map(({ plan, emphasis, stale }) => ({
         key: `${runId}:${plan.kind}:${plan.goal}:${plan.t}`,
         poses: plan.poses,
         emphasis,
+        stale,
       })),
+      pruned: prunedGoals(snap),
     }
-  }, [snap, runId])
+  }, [snap, runId, goalLoopLines])
 }

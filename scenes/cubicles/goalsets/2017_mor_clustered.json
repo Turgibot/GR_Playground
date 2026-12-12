@@ -1,0 +1,272 @@
+{
+  "id": "2017_mor_clustered",
+  "scene": "cubicles",
+  "title": "2017 clustered points (11 scattered + 9 close to them; estimated)",
+  "provenance": [
+    "11 points kept from goal set 2017_mor_scattered.",
+    "9 clustered points, each 50 units from a randomly chosen existing point (seed 2017), at the same height, in a direction with 15 units of clearance.",
+    "All rotations are identity. Coordinates are estimates: the paper does not publish its points."
+  ],
+  "points": [
+    {
+      "label": "1",
+      "pose": [
+        -433.8,
+        62.1,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "2016_mor_estimated start"
+    },
+    {
+      "label": "2",
+      "pose": [
+        25.0,
+        1.7,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "2016_mor_estimated A: Upper level, below the cross wall."
+    },
+    {
+      "label": "3",
+      "pose": [
+        -263.4,
+        312.3,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "2016_mor_estimated B: Upper level, top left."
+    },
+    {
+      "label": "4",
+      "pose": [
+        25.0,
+        419.1,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "2016_mor_estimated C: Upper level, top, left of the opening."
+    },
+    {
+      "label": "5",
+      "pose": [
+        236.1,
+        236.2,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "2016_mor_estimated D: Upper level, right."
+    },
+    {
+      "label": "6",
+      "pose": [
+        161.2,
+        376.9,
+        4.9,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "2016_mor_estimated E: In mid-air in the opening between the two levels."
+    },
+    {
+      "label": "7",
+      "pose": [
+        168.6,
+        198.1,
+        -60.77,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "2016_mor_estimated F: Lower level (the other floor)."
+    },
+    {
+      "label": "8",
+      "pose": [
+        261.12,
+        -140.13,
+        -60.77,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Spread point (lower level), 305 units from the nearest other point."
+    },
+    {
+      "label": "9",
+      "pose": [
+        -298.88,
+        -140.13,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Spread point (upper level), 243 units from the nearest other point."
+    },
+    {
+      "label": "10",
+      "pose": [
+        -438.88,
+        419.87,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Spread point (upper level), 206 units from the nearest other point."
+    },
+    {
+      "label": "11",
+      "pose": [
+        -18.88,
+        219.87,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Spread point (upper level), 204 units from the nearest other point."
+    },
+    {
+      "label": "12",
+      "pose": [
+        -23.3,
+        -11.24,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Clustered: 50 units from point 2."
+    },
+    {
+      "label": "13",
+      "pose": [
+        -276.34,
+        264.0,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Clustered: 50 units from point 3."
+    },
+    {
+      "label": "14",
+      "pose": [
+        211.12,
+        -140.13,
+        -60.77,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Clustered: 50 units from point 8."
+    },
+    {
+      "label": "15",
+      "pose": [
+        155.66,
+        246.4,
+        -60.77,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Clustered: 50 units from point 7."
+    },
+    {
+      "label": "16",
+      "pose": [
+        -420.86,
+        110.4,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Clustered: 50 units from point 1."
+    },
+    {
+      "label": "17",
+      "pose": [
+        -390.58,
+        406.93,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Clustered: 50 units from point 10."
+    },
+    {
+      "label": "18",
+      "pose": [
+        -342.18,
+        -115.13,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Clustered: 50 units from point 9."
+    },
+    {
+      "label": "19",
+      "pose": [
+        186.2,
+        420.2,
+        4.9,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Clustered: 50 units from point 6."
+    },
+    {
+      "label": "20",
+      "pose": [
+        -23.3,
+        432.04,
+        70.57,
+        0,
+        0,
+        0,
+        1
+      ],
+      "note": "Clustered: 50 units from point 4."
+    }
+  ]
+}

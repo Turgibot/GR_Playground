@@ -1,0 +1,41 @@
+{
+ "id": "19_to_7_a",
+ "start": "19",
+ "goal": "7",
+ "kind": "rrtstar",
+ "solved": true,
+ "length": 232.27294052471976,
+ "position_length": 232.27294052471976,
+ "path": [
+  [
+   186.2,
+   420.2,
+   4.9,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  [
+   168.6,
+   198.1,
+   -60.77,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ]
+ ],
+ "generator": {
+  "planner": "RRTstar",
+  "time_limit": 300.0,
+  "simplify": true,
+  "check_resolution": 0.002,
+  "seed": 182617,
+  "planning_time": 300.0998170240782
+ },
+ "dense_check": {
+  "step": 2.0,
+  "invalid_points": 0
+ }
+}

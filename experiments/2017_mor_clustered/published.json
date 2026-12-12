@@ -1,0 +1,150 @@
+{
+  "experiment": "2017_mor_clustered",
+  "source": "Vered & Kaminka, IJCAI 2017, Tables 1 (clustered goals) and 2",
+  "numeric": true,
+  "note": "Means over all problems. Run-time is total planner time in seconds; convergence and ranked-first are percentages.",
+  "tables": [
+    {
+      "id": "table1_clustered",
+      "title": "Table 1: clustered goals (19 goals, 380 problems)",
+      "columns": [
+        {
+          "key": "planning_time",
+          "label": "Run-time (s)",
+          "better": "lower"
+        },
+        {
+          "key": "planner_calls",
+          "label": "Planner calls",
+          "better": "lower"
+        },
+        {
+          "key": "convergence",
+          "label": "Convergence (%)",
+          "better": "higher"
+        },
+        {
+          "key": "ranked_first",
+          "label": "Ranked first (%)",
+          "better": "higher"
+        }
+      ],
+      "rows": [
+        {
+          "variant": "baseline",
+          "label": "Baseline",
+          "values": {
+            "planning_time": 194.65,
+            "planner_calls": 516.57,
+            "convergence": 16.37,
+            "ranked_first": 19.54
+          }
+        },
+        {
+          "variant": "recompute",
+          "label": "Recompute",
+          "values": {
+            "planning_time": 126.75,
+            "planner_calls": 397.85,
+            "convergence": 18.7,
+            "ranked_first": 22.76
+          }
+        },
+        {
+          "variant": "prune",
+          "label": "Prune",
+          "values": {
+            "planning_time": 160.29,
+            "planner_calls": 386.53,
+            "convergence": 23.18,
+            "ranked_first": 24.03
+          }
+        },
+        {
+          "variant": "both",
+          "label": "Both",
+          "values": {
+            "planning_time": 97.63,
+            "planner_calls": 287.36,
+            "convergence": 20.98,
+            "ranked_first": 25.82
+          }
+        }
+      ],
+      "kind": "measures"
+    },
+    {
+      "id": "table2_deterioration",
+      "title": "Table 2: deterioration from scattered to clustered goals (%)",
+      "columns": [
+        {
+          "key": "runtime",
+          "label": "Run-time",
+          "better": "lower"
+        },
+        {
+          "key": "calls",
+          "label": "Planner calls",
+          "better": "lower"
+        },
+        {
+          "key": "convergence",
+          "label": "Convergence",
+          "better": "lower"
+        },
+        {
+          "key": "ranked_first",
+          "label": "Ranked first",
+          "better": "lower"
+        }
+      ],
+      "rows": [
+        {
+          "variant": "baseline",
+          "label": "Baseline",
+          "values": {
+            "runtime": 85.35,
+            "calls": 94.9,
+            "convergence": 24.98,
+            "ranked_first": 3.46
+          }
+        },
+        {
+          "variant": "recompute",
+          "label": "Recompute",
+          "values": {
+            "runtime": 153.58,
+            "calls": 167.11,
+            "convergence": 26.49,
+            "ranked_first": 32.88
+          }
+        },
+        {
+          "variant": "prune",
+          "label": "Prune",
+          "values": {
+            "runtime": 114.01,
+            "calls": 155.2,
+            "convergence": 45.02,
+            "ranked_first": 40.67
+          }
+        },
+        {
+          "variant": "both",
+          "label": "Both",
+          "values": {
+            "runtime": 167.58,
+            "calls": 216.9,
+            "convergence": 50.53,
+            "ranked_first": 35.79
+          }
+        }
+      ],
+      "kind": "change"
+    }
+  ],
+  "findings": [
+    "With clustered goals, Baseline degrades least; Both degrades most.",
+    "Pruning works less well when goals are close together: they are too close to be pruned."
+  ]
+}

@@ -1,6 +1,17 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { ApiError, isLive, post } from '../api/client'
-import type { Algorithm, Experiment, GoalSet, ProblemDetail, ProblemList, RunDetail, RunResult, SceneGeometry } from '../api/types'
+import type {
+  Algorithm,
+  Experiment,
+  GoalSet,
+  ProblemDetail,
+  ProblemList,
+  PseudoLine,
+  RunDetail,
+  RunResult,
+  SceneGeometry,
+  StoredGoalSet,
+} from '../api/types'
 import { useResource } from '../api/useResource'
 import { useAppState } from '../appState'
 import { LoadError, Loading, NoExperimentLoaded, PageHeader } from '../components/Common'
@@ -15,6 +26,7 @@ import { useRun, useRunList } from '../hooks/useRun'
 const SceneView = lazy(() => import('../components/SceneView'))
 
 const SPEEDS = [0.5, 1, 2, 4, 16]
+const NO_LINES: PseudoLine[] = []
 
 export function Simulation() {
   const { experimentId } = useAppState()
@@ -37,7 +49,7 @@ function SimulationFor({ id }: { id: string }) {
   const exp = useResource<Experiment>(`experiments/${id}`)
   const sceneId = exp.data?.config?.scene ?? null
   const goalsetId = exp.data?.config?.goalset ?? null
-  const goalset = useResource<GoalSet>(sceneId && goalsetId ? `scenes/${sceneId}/goalsets/${goalsetId}` : null)
+  const goalset = useResource<StoredGoalSet>(sceneId && goalsetId ? `scenes/${sceneId}/goalsets/${goalsetId}` : null)
   // Scene meshes are served live only (their license forbids redistribution).
   const geometry = useResource<SceneGeometry>(isLive && sceneId ? `live/scenes/${sceneId}/geometry` : null)
 
@@ -48,6 +60,9 @@ function SimulationFor({ id }: { id: string }) {
   const problemId =
     problems.data?.problems.find((p) => p.id === storedProblem)?.id ?? problems.data?.problems[0]?.id ?? null
   const detail = useResource<ProblemDetail>(problemId ? `experiments/${id}/problems/${problemId}` : null)
+  // In a point set every point is a start: the problem names its own.
+  const problemStart = detail.data?.problem.start ?? null
+  const sceneGoalset = useMemo(() => goalsetFor(goalset.data, problemStart), [goalset.data, problemStart])
   const track = useMemo<Track | null>(() => {
     if (!detail.data) return null
     const { problem, observations } = detail.data
@@ -62,8 +77,16 @@ function SimulationFor({ id }: { id: string }) {
   // ---- runs ----
   const [created, setCreated] = useState<string | null>(null)
   const [chosen, setChosen] = usePersistentState<Record<string, string>>(`simulation.run.${id}`, {})
-  const [scoringChoice, setScoring] = usePersistentState<string | null>(`simulation.scoring.${id}`, null)
-  const scoring = scoringChoice ?? String(algorithm.data?.config.scoring ?? 'ratio')
+  const [optionChoice, setOptionChoice] = usePersistentState<Record<string, string>>(`simulation.options.${id}`, {})
+  const options = useMemo(() => {
+    const out: Record<string, string> = {}
+    for (const [key, opts] of Object.entries(algorithm.data?.options ?? {})) {
+      const chosen = optionChoice[key]
+      out[key] = opts.some((o) => o.id === chosen) ? chosen : String(algorithm.data?.config[key] ?? opts[0]?.id)
+    }
+    return out
+  }, [algorithm.data, optionChoice])
+  const preset = algorithm.data?.presets.find((p) => Object.entries(p.options).every(([k, v]) => options[k] === v))
   const [startError, setStartError] = useState<string | null>(null)
 
   const stored = problemId ? chosen[problemId] : undefined
@@ -83,14 +106,23 @@ function SimulationFor({ id }: { id: string }) {
   const dbg = useDebugger(runId, run.snapshots, run.status, breakpoints, speed)
   const snap = run.snapshots[dbg.cursor] ?? null
 
-  const pseudocode = run.detail?.run.pseudocode ?? algorithm.data?.pseudocode[scoring] ?? []
-  const runScoring = run.detail ? String(run.detail.run.config.scoring) : scoring
+  const pseudocode =
+    run.detail?.run.pseudocode ??
+    algorithm.data?.pseudocode.find((p) => Object.entries(p.options).every(([k, v]) => options[k] === v))?.lines ??
+    NO_LINES
+  const runConfig = run.detail?.run.config ?? options
+  const runTag = run.detail ? (run.detail.run.tag ?? String(run.detail.run.config.scoring)) : (preset?.id ?? 'custom')
+  // Runs recorded before lines carried goal_loop take it from the current listing.
+  const loopSource = pseudocode.some((l) => l.goal_loop !== undefined)
+    ? pseudocode
+    : (algorithm.data?.pseudocode[0]?.lines ?? NO_LINES)
+  const goalLoopLines = useMemo(() => new Set(loopSource.filter((l) => l.goal_loop).map((l) => l.line)), [loopSource])
 
   const startRun = async (mode: Mode) => {
     if (!problemId || !isLive) return
     setStartError(null)
     try {
-      const res = await post<RunDetail>(`live/experiments/${id}/runs`, { problem: problemId, config: { scoring } })
+      const res = await post<RunDetail>(`live/experiments/${id}/runs`, { problem: problemId, config: options })
       setCreated(res.run.id)
       setChosen((c) => ({ ...c, [problemId]: res.run.id }))
       setListKey((k) => k + 1)
@@ -131,7 +163,7 @@ function SimulationFor({ id }: { id: string }) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const focus = useFocus(snap, runId)
+  const focus = useFocus(snap, runId, goalLoopLines)
 
   return (
     <>
@@ -144,11 +176,11 @@ function SimulationFor({ id }: { id: string }) {
           <label>
             Problem
             <select value={problemId ?? ''} onChange={(e) => setProblem(e.target.value)}>
-              {groupByGoal(problems.data).map(([goal, items]) => (
-                <optgroup key={goal} label={`Goal ${goal}`}>
+              {groupProblems(problems.data).map(([group, items]) => (
+                <optgroup key={group} label={group}>
                   {items.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.id}
+                      {problemLabel(p)}
                     </option>
                   ))}
                 </optgroup>
@@ -180,34 +212,55 @@ function SimulationFor({ id }: { id: string }) {
               ))}
             </select>
           </label>
-          {isLive && (
-            <>
-              <label>
-                Scoring
-                <select value={scoring} onChange={(e) => setScoring(e.target.value)}>
-                  {algorithm.data.options.scoring.map((o) => (
-                    <option key={o} value={o}>
-                      {o}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button type="button" className="button" onClick={() => startRun('continue')} disabled={!canStart}>
-                <PlayIcon /> New run
-              </button>
-              {run.status === 'running' && (
-                <button type="button" className="button button-quiet" onClick={stopRun}>
-                  <StopIcon /> Stop
-                </button>
-              )}
-            </>
+          {isLive && run.status === 'running' && (
+            <button type="button" className="button button-quiet" onClick={stopRun}>
+              <StopIcon /> Stop
+            </button>
           )}
-          <span className="muted small run-bar-note">
-            {isLive
-              ? 'A new run uses the experiment\'s settings and the scoring chosen here; it stops at your breakpoints.'
-              : 'Recorded runs from the live app.'}
-          </span>
+          {!isLive && <span className="muted small run-bar-note">Recorded runs from the live app.</span>}
         </div>
+      )}
+      {algorithm.data && problemId && isLive && (
+        <fieldset className="new-run">
+          <legend>New run</legend>
+          {algorithm.data.presets.length > 0 && (
+            <label>
+              Variant
+              <select
+                value={preset?.id ?? ''}
+                onChange={(e) => {
+                  const p = algorithm.data?.presets.find((x) => x.id === e.target.value)
+                  if (p) setOptionChoice(p.options)
+                }}
+              >
+                {!preset && <option value="">Custom</option>}
+                {algorithm.data.presets.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {Object.entries(algorithm.data.options).map(([key, opts]) => (
+            <label key={key}>
+              {optionName(key)}
+              <select value={options[key]} onChange={(e) => setOptionChoice({ ...options, [key]: e.target.value })}>
+                {opts.map((o) => (
+                  <option key={o.id} value={o.id} title={o.label}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <button type="button" className="button" onClick={() => startRun('continue')} disabled={!canStart}>
+            <PlayIcon /> Start
+          </button>
+          <span className="muted small run-bar-note">
+            Uses the experiment&apos;s settings with these options, and stops at your breakpoints.
+          </span>
+        </fieldset>
       )}
       {startError && <p className="form-error">Could not start a run: {startError}</p>}
       {run.error && <LoadError error={run.error} />}
@@ -283,7 +336,7 @@ function SimulationFor({ id }: { id: string }) {
         <div className="dbg-side">
           {algorithm.data && (
             <CodePanel
-              title={`${algorithm.data.title} · ${runScoring} score`}
+              title={`${algorithm.data.title} · ${runTag}`}
               lines={pseudocode}
               current={snap?.phase === 'line' ? snap.line : null}
               finished={snap?.phase === 'done'}
@@ -292,7 +345,14 @@ function SimulationFor({ id }: { id: string }) {
             />
           )}
           {algorithm.error && <LoadError error={algorithm.error} />}
-          {algorithm.data && <VariablesPanel snap={snap} observations={detail.data?.observations.length ?? 0} />}
+          {algorithm.data && (
+            <VariablesPanel
+              snap={snap}
+              view={algorithm.data.view}
+              config={runConfig}
+              observations={detail.data?.observations.length ?? 0}
+            />
+          )}
         </div>
 
         <div className="sim-viewport" data-has-scene={Boolean(geometry.data)}>
@@ -307,7 +367,7 @@ function SimulationFor({ id }: { id: string }) {
           {geometry.error && <LoadError error={geometry.error} />}
           {geometry.data && (
             <Suspense fallback={<Empty title="Loading the 3D viewer…" />}>
-              <SceneView geometry={geometry.data} goalset={goalset.data} track={track} focus={focus} />
+              <SceneView geometry={geometry.data} goalset={sceneGoalset} track={track} focus={focus} />
             </Suspense>
           )}
         </div>
@@ -321,7 +381,7 @@ function SimulationFor({ id }: { id: string }) {
         />
       )}
 
-      {goalset.data && <GoalTable goalset={goalset.data} />}
+      {goalset.data && <GoalTable goalset={goalset.data} start={problemStart} goal={detail.data?.problem.goal ?? null} />}
       {goalset.error && <LoadError error={goalset.error} />}
     </>
   )
@@ -330,7 +390,7 @@ function SimulationFor({ id }: { id: string }) {
 function runLabel(r: RunResult): string {
   const when = new Date(r.created).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
   const m = r.measures
-  return `${when} · ${r.scoring} · convergence ${(m.convergence * 100).toFixed(0)}%`
+  return `${when} · ${r.tag ?? r.scoring} · convergence ${(m.convergence * 100).toFixed(0)}%`
 }
 
 function statusText(status: string | null, hasRun: boolean, cursor: number, last: number, mode: Mode): string {
@@ -351,13 +411,21 @@ function Empty({ title, detail }: { title: string; detail?: string }) {
   )
 }
 
-function GoalTable({ goalset }: { goalset: GoalSet }) {
-  const rows = [{ ...goalset.start, note: 'Start' }, ...goalset.goals]
+function GoalTable({ goalset, start, goal }: { goalset: StoredGoalSet; start: string | null; goal: string | null }) {
+  const rows = goalset.points
+    ? goalset.points.map((p) => ({
+        ...p,
+        note: [p.label === start ? 'Start of this problem' : p.label === goal ? 'True goal of this problem' : '', p.note]
+          .filter(Boolean)
+          .join(' · '),
+      }))
+    : [...(goalset.start ? [{ ...goalset.start, note: 'Start' }] : []), ...(goalset.goals ?? [])]
   return (
     <section aria-labelledby="goalset-title" className="goalset">
-      <h2 id="goalset-title">Start and goals</h2>
+      <h2 id="goalset-title">{goalset.points ? 'Points' : 'Start and goals'}</h2>
       <p className="muted small">
         {goalset.title} <code>{goalset.id}</code>
+        {goalset.points && ' · each problem starts at one point; the others are its candidate goals.'}
       </p>
       <div className="table-scroll">
         <table className="data-table compact">
@@ -372,7 +440,7 @@ function GoalTable({ goalset }: { goalset: GoalSet }) {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.label}>
+              <tr key={r.label} data-current={r.label === start || r.label === goal}>
                 <th scope="row">{r.label}</th>
                 {r.pose.slice(0, 3).map((v, i) => (
                   <td key={i} className="num">
@@ -399,16 +467,47 @@ function GoalTable({ goalset }: { goalset: GoalSet }) {
   )
 }
 
-function groupByGoal(list: ProblemList): [string, ProblemList['problems']][] {
+/** The start and goals the 3D view draws: a point set's are the problem's start and every other point. */
+function goalsetFor(gs: StoredGoalSet | null, start: string | null): GoalSet | null {
+  if (!gs) return null
+  if (!gs.points) return gs.start && gs.goals ? { ...gs, start: gs.start, goals: gs.goals } : null
+  const s = gs.points.find((p) => p.label === start)
+  if (!s) return null
+  return { ...gs, start: { label: s.label, pose: s.pose }, goals: gs.points.filter((p) => p !== s) }
+}
+
+const OPTION_NAMES: Record<string, string> = { scoring: 'Scoring', recompute: 'Recompute', prune: 'Prune' }
+
+function optionName(key: string): string {
+  return OPTION_NAMES[key] ?? key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' ')
+}
+
+/** Problems grouped by start point (point sets) or by goal. */
+function groupProblems(list: ProblemList): [string, ProblemList['problems']][] {
   const groups = new Map<string, ProblemList['problems']>()
-  for (const p of list.problems) groups.set(p.goal, [...(groups.get(p.goal) ?? []), p])
+  for (const p of list.problems) {
+    const key = p.start !== undefined ? `From ${p.start}` : `Goal ${p.goal}`
+    groups.set(key, [...(groups.get(key) ?? []), p])
+  }
   return [...groups.entries()]
+}
+
+function problemLabel(p: ProblemList['problems'][number]): string {
+  if (p.start === undefined) return p.id
+  const path = p.id.split('_').at(-1)
+  return `${p.start} → ${p.goal} · path ${path}${p.solved ? '' : ' (unsolved)'}`
 }
 
 function ProblemFacts({ detail }: { detail: ProblemDetail }) {
   const { problem, observations, observation_sampling } = detail
   return (
     <dl className="problem-facts">
+      {problem.start !== undefined && (
+        <div>
+          <dt>Start</dt>
+          <dd>{problem.start}</dd>
+        </div>
+      )}
       <div>
         <dt>True goal</dt>
         <dd>{problem.goal}</dd>
@@ -416,7 +515,11 @@ function ProblemFacts({ detail }: { detail: ProblemDetail }) {
       <div>
         <dt>Path</dt>
         <dd>
-          {problem.kind === 'optimal' ? 'RRT* (optimal)' : `Detour via ${problem.via?.decoy ?? '?'}`}
+          {problem.kind === 'detour'
+            ? `Detour via ${problem.via?.decoy ?? '?'}`
+            : problem.kind === 'optimal'
+              ? 'RRT* (optimal)'
+              : `RRT*${problem.generator?.time_limit ? `, ${Math.round(problem.generator.time_limit)} s` : ''}`}
           {problem.kind === 'detour' && problem.length_ratio_to_optimal
             ? `, ${problem.length_ratio_to_optimal.toFixed(2)}× optimal`
             : ''}

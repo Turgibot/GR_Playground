@@ -1,6 +1,6 @@
 {
   "experiment": "2017_mor",
-  "source": "Vered & Kaminka, IJCAI 2017, Tables 1 and 2",
+  "source": "Vered & Kaminka, IJCAI 2017, Table 1 (scattered goals)",
   "numeric": true,
   "note": "Means over all problems. Run-time is total planner time in seconds; convergence and ranked-first are percentages.",
   "tables": [
@@ -8,56 +8,85 @@
       "id": "table1_scattered",
       "title": "Table 1: scattered goals (10 goals, 220 problems)",
       "columns": [
-        { "key": "runtime", "label": "Run-time (s)", "better": "lower" },
-        { "key": "calls", "label": "Planner calls", "better": "lower" },
-        { "key": "convergence", "label": "Convergence (%)", "better": "higher" },
-        { "key": "ranked_first", "label": "Ranked first (%)", "better": "higher" }
+        {
+          "key": "planning_time",
+          "label": "Run-time (s)",
+          "better": "lower"
+        },
+        {
+          "key": "planner_calls",
+          "label": "Planner calls",
+          "better": "lower"
+        },
+        {
+          "key": "convergence",
+          "label": "Convergence (%)",
+          "better": "higher"
+        },
+        {
+          "key": "ranked_first",
+          "label": "Ranked first (%)",
+          "better": "higher"
+        }
       ],
       "rows": [
-        { "variant": "baseline", "label": "Baseline", "values": { "runtime": 105.02, "calls": 265.05, "convergence": 21.82, "ranked_first": 20.24 } },
-        { "variant": "recompute", "label": "Recompute", "values": { "runtime": 49.98, "calls": 148.94, "convergence": 25.44, "ranked_first": 33.91 } },
-        { "variant": "prune", "label": "Prune", "values": { "runtime": 74.90, "calls": 151.46, "convergence": 42.16, "ranked_first": 40.50 } },
-        { "variant": "both", "label": "Both", "values": { "runtime": 36.49, "calls": 90.68, "convergence": 42.41, "ranked_first": 40.21 } },
-        { "variant": "no_recompute", "label": "No Recompute", "values": { "runtime": 7.10, "calls": 9.00, "convergence": 6.77, "ranked_first": 9.54 } }
-      ]
-    },
-    {
-      "id": "table1_clustered",
-      "title": "Table 1: clustered goals (19 goals, 380 problems)",
-      "columns": [
-        { "key": "runtime", "label": "Run-time (s)", "better": "lower" },
-        { "key": "calls", "label": "Planner calls", "better": "lower" },
-        { "key": "convergence", "label": "Convergence (%)", "better": "higher" },
-        { "key": "ranked_first", "label": "Ranked first (%)", "better": "higher" }
+        {
+          "variant": "baseline",
+          "label": "Baseline",
+          "values": {
+            "planning_time": 105.02,
+            "planner_calls": 265.05,
+            "convergence": 21.82,
+            "ranked_first": 20.24
+          }
+        },
+        {
+          "variant": "recompute",
+          "label": "Recompute",
+          "values": {
+            "planning_time": 49.98,
+            "planner_calls": 148.94,
+            "convergence": 25.44,
+            "ranked_first": 33.91
+          }
+        },
+        {
+          "variant": "prune",
+          "label": "Prune",
+          "values": {
+            "planning_time": 74.9,
+            "planner_calls": 151.46,
+            "convergence": 42.16,
+            "ranked_first": 40.5
+          }
+        },
+        {
+          "variant": "both",
+          "label": "Both",
+          "values": {
+            "planning_time": 36.49,
+            "planner_calls": 90.68,
+            "convergence": 42.41,
+            "ranked_first": 40.21
+          }
+        },
+        {
+          "variant": "no_recompute",
+          "label": "No Recompute",
+          "values": {
+            "planning_time": 7.1,
+            "planner_calls": 9.0,
+            "convergence": 6.77,
+            "ranked_first": 9.54
+          }
+        }
       ],
-      "rows": [
-        { "variant": "baseline", "label": "Baseline", "values": { "runtime": 194.65, "calls": 516.57, "convergence": 16.37, "ranked_first": 19.54 } },
-        { "variant": "recompute", "label": "Recompute", "values": { "runtime": 126.75, "calls": 397.85, "convergence": 18.7, "ranked_first": 22.76 } },
-        { "variant": "prune", "label": "Prune", "values": { "runtime": 160.29, "calls": 386.53, "convergence": 23.18, "ranked_first": 24.03 } },
-        { "variant": "both", "label": "Both", "values": { "runtime": 97.63, "calls": 287.36, "convergence": 20.98, "ranked_first": 25.82 } }
-      ]
-    },
-    {
-      "id": "table2_deterioration",
-      "title": "Table 2: deterioration from scattered to clustered goals (%)",
-      "columns": [
-        { "key": "runtime", "label": "Run-time", "better": "lower" },
-        { "key": "calls", "label": "Planner calls", "better": "lower" },
-        { "key": "convergence", "label": "Convergence", "better": "lower" },
-        { "key": "ranked_first", "label": "Ranked first", "better": "lower" }
-      ],
-      "rows": [
-        { "variant": "baseline", "label": "Baseline", "values": { "runtime": 85.35, "calls": 94.90, "convergence": 24.98, "ranked_first": 3.46 } },
-        { "variant": "recompute", "label": "Recompute", "values": { "runtime": 153.58, "calls": 167.11, "convergence": 26.49, "ranked_first": 32.88 } },
-        { "variant": "prune", "label": "Prune", "values": { "runtime": 114.01, "calls": 155.20, "convergence": 45.02, "ranked_first": 40.67 } },
-        { "variant": "both", "label": "Both", "values": { "runtime": 167.58, "calls": 216.90, "convergence": 50.53, "ranked_first": 35.79 } }
-      ]
+      "kind": "measures"
     }
   ],
   "findings": [
     "Using both heuristics cuts planner run-time by about 65% and planner calls by about 63% compared with Baseline.",
     "Pruning raises convergence and ranked-first by about 20 percentage points over Baseline.",
-    "No Recompute is fastest but recognizes poorly (6.77% convergence).",
-    "With clustered goals, Baseline degrades least; Both degrades most."
+    "No Recompute is fastest but recognizes poorly (6.77% convergence)."
   ]
 }

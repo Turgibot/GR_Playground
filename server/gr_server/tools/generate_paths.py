@@ -92,14 +92,18 @@ def _valid_via(scene_id: str, decoy: np.ndarray, goal: np.ndarray, offset: float
 
 
 def _dense_invalid(scene_id: str, poses: list, step: float = 2.0) -> int:
-    """Collision-check a path every `step` units (position linear, rotation slerp, as OMPL interpolates)."""
-    from ..engine.observations import _arc_lengths, pose_at
+    """Collision-check a path every `step` units (position linear, rotation slerp, as OMPL interpolates),
+    plus every observation each sampler would take from it: a graze shorter than `step` can fall on one."""
+    from ..engine.observations import SAMPLING_OPTIONS, _arc_lengths, pose_at, sample
     from ..engine.scene import load_scene
 
     scene = load_scene(scene_id)
     path = np.asarray(poses, dtype=float)
     arc = _arc_lengths(path)
-    return sum(not scene.is_valid(tuple(pose_at(path, x, arc))) for x in np.arange(0.0, arc[-1] + 1e-9, step))
+    diag = float(np.linalg.norm(scene.bounds_max - scene.bounds_min))
+    checks = [pose_at(path, x, arc) for x in np.arange(0.0, arc[-1] + 1e-9, step)]
+    checks += [o["pose"] for opt in SAMPLING_OPTIONS for o in sample(poses, opt["id"], bounds_diagonal=diag)]
+    return sum(not scene.is_valid(tuple(c)) for c in checks)
 
 
 def main() -> None:

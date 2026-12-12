@@ -33,8 +33,13 @@ DEFAULTS = {
     "cost": "path_length",
     "tie_break": "goal_order",
     "difference_epsilon": 1.0,
+    "prune_angle": 120.0,
     "observation_sampling": "even:10",
 }
+
+# What a run may override; anything else comes from the experiment.
+OVERRIDABLE = {"observation_sampling", "scoring", "recompute", "prune", "prune_angle", "difference_epsilon", "planner",
+               "planner_time_limit", "planner_simplify", "planner_check_resolution", "tie_break", "seed"}
 
 COSTS = {
     "path_length": "Length of the path's position polyline",
@@ -58,8 +63,18 @@ def runs_dir(experiment_id: str) -> Path:
 
 
 def resolve_config(experiment_id: str, overrides: dict | None = None) -> dict:
+    """Defaults, then the recognizer's first option of each setting, the experiment's config, and run overrides."""
+    from .recognizers import RECOGNIZERS
+
     exp = _read(EXPERIMENTS_DIR / experiment_id / "experiment.json")
-    cfg = {**DEFAULTS, **exp.get("config", {}), **(overrides or {})}
+    unknown = set(overrides or {}) - OVERRIDABLE
+    if unknown:
+        raise ValueError(f"These settings cannot be changed per run: {sorted(unknown)}")
+    recognizer = exp.get("config", {}).get("recognizer", DEFAULTS["recognizer"])
+    if recognizer not in RECOGNIZERS:
+        raise ValueError(f"Unknown recognizer {recognizer!r}")
+    rec_defaults = {k: opts[0]["id"] for k, opts in RECOGNIZERS[recognizer].OPTIONS.items()}
+    cfg = {**DEFAULTS, **rec_defaults, **exp.get("config", {}), **(overrides or {})}
     for key in ("scene", "goalset", "observations"):
         if not cfg.get(key):
             raise ValueError(f"Experiment {experiment_id} has no {key!r} configured")
@@ -72,14 +87,14 @@ def start_run(experiment_id: str, problem_id: str, overrides: dict | None = None
     from .recognizers import RECOGNIZERS
 
     cfg = resolve_config(experiment_id, overrides)
-    if cfg["recognizer"] not in RECOGNIZERS:
-        raise ValueError(f"Unknown recognizer {cfg['recognizer']!r}")
+    rec = RECOGNIZERS[cfg["recognizer"]]
+    pseudocode = rec.pseudocode(cfg)  # also validates the options
     if not (DATASETS_DIR / cfg["observations"] / "problems" / f"{problem_id}.json").is_file():
         raise ValueError(f"Unknown problem {problem_id!r} in dataset {cfg['observations']}")
     cfg.setdefault("seed", secrets.randbelow(2**31))
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    run_id = f"{stamp}-{problem_id}-{cfg['scoring']}-{secrets.token_hex(2)}"
+    run_id = f"{stamp}-{problem_id}-{rec.run_tag(cfg)}-{secrets.token_hex(2)}"
     rdir = runs_dir(experiment_id) / run_id
     rdir.mkdir(parents=True)
     run = {
@@ -87,7 +102,8 @@ def start_run(experiment_id: str, problem_id: str, overrides: dict | None = None
         "experiment": experiment_id,
         "problem": problem_id,
         "config": cfg,
-        "pseudocode": RECOGNIZERS[cfg["recognizer"]].pseudocode(cfg["scoring"]),
+        "tag": rec.run_tag(cfg),
+        "pseudocode": pseudocode,
         "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     _write(rdir / "run.json", run)
@@ -145,6 +161,19 @@ def stop_run(experiment_id: str, run_id: str) -> bool:
 
 # ---- child process ----
 
+def problem_start_and_goals(goalset: dict, problem: dict) -> tuple[tuple, dict[str, tuple]]:
+    """The start pose and candidate goals of a problem.
+
+    A start + goals set (2016) has one start for every problem. In a point set
+    (2017) every point is a start: the problem names its start, and the
+    candidate goals are all the other points.
+    """
+    if "points" in goalset:
+        pts = {p["label"]: tuple(p["pose"]) for p in goalset["points"]}
+        return pts[problem["start"]], {k: v for k, v in pts.items() if k != problem["start"]}
+    return tuple(goalset["start"]["pose"]), {g["label"]: tuple(g["pose"]) for g in goalset["goals"]}
+
+
 def _child(run_dir: str) -> None:
     from . import clean_exit
 
@@ -159,22 +188,43 @@ def _child(run_dir: str) -> None:
 
 
 def _execute(rdir: Path) -> None:
+    run = _read(rdir / "run.json")
+    with (rdir / "trace.jsonl").open("w", encoding="utf-8") as trace:
+        def sink(event: dict) -> None:
+            trace.write(json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n")
+            trace.flush()
+
+        summary = recognize(run["config"], run["problem"], sink)
+
+    _write(rdir / "summary.json", {
+        "id": run["id"],
+        "label": f"{run['problem']} · {run['tag']}",
+        **summary,
+        "created": run["created"],
+        "finished": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    })
+
+
+def recognize(cfg: dict, problem_id: str, sink) -> dict:
+    """Run the configured recognizer on one problem in this process; events go to `sink`.
+
+    Seeds OMPL for the process, so call it once per process. Returns the run's summary
+    (ranks of the true goal, measures, planner statistics).
+    """
     import numpy as np
 
     from .measures import all_measures
     from .observations import sample
     from .planning import PlannerOptions, plan, position_length, seed_process
     from .recognizers import RECOGNIZERS
-    from .recognizers.mirroring2016 import Context, PlanOutcome
+    from .recognizers.base import Context, PlanOutcome
     from .scene import load_scene
 
-    run = _read(rdir / "run.json")
-    cfg = run["config"]
     seed_process(int(cfg["seed"]))
 
     scene = load_scene(cfg["scene"])
     goalset = _read(SCENES_DIR / cfg["scene"] / "goalsets" / f"{cfg['goalset']}.json")
-    problem = _read(DATASETS_DIR / cfg["observations"] / "problems" / f"{run['problem']}.json")
+    problem = _read(DATASETS_DIR / cfg["observations"] / "problems" / f"{problem_id}.json")
     diagonal = float(np.linalg.norm(scene.bounds_max - scene.bounds_min))
     observations = sample(problem["path"], cfg["observation_sampling"], bounds_diagonal=diagonal)
 
@@ -191,32 +241,26 @@ def _execute(rdir: Path) -> None:
         return PlanOutcome(poses=r.poses, cost=position_length(r.poses) if ok else float("inf"),
                            solved=ok, time=r.planning_time + r.simplify_time)
 
-    goals = {g["label"]: tuple(g["pose"]) for g in goalset["goals"]}
+    start, goals = problem_start_and_goals(goalset, problem)
     ctx = Context(
         goals=goals,
-        start=tuple(goalset["start"]["pose"]),
+        start=start,
         observations=[tuple(o["pose"]) for o in observations],
         true_goal=problem["goal"],
-        scoring=cfg["scoring"],
-        epsilon=float(cfg["difference_epsilon"]),
         plan=plan_fn,
-        path_cost=lambda pts: position_length(np.c_[pts, np.zeros((len(pts), 4))]),
+        path_cost=lambda pts: position_length(np.c_[np.asarray(pts)[:, :3], np.zeros((len(pts), 4))]),
+        params=cfg,
         tie_break=list(goals),
     )
 
+    rec = RECOGNIZERS[cfg["recognizer"]]
     started = time.time()
-    with (rdir / "trace.jsonl").open("w", encoding="utf-8") as trace:
-        def sink(event: dict) -> None:
-            trace.write(json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n")
-            trace.flush()
-
-        result = RECOGNIZERS[cfg["recognizer"]].run(ctx, sink)
-
-    _write(rdir / "summary.json", {
-        "id": run["id"],
-        "label": f"{run['problem']} · {cfg['scoring']}",
-        "problem": run["problem"],
+    result = rec.run(ctx, sink)
+    return {
+        "problem": problem_id,
         "true_goal": problem["goal"],
+        "tag": rec.run_tag(cfg),
+        "options": {k: cfg[k] for k in rec.OPTIONS},
         "scoring": cfg["scoring"],
         "seed": cfg["seed"],
         "observations": len(observations),
@@ -224,10 +268,9 @@ def _execute(rdir: Path) -> None:
         "rankings": result["rankings"],
         "n_goals": len(goals),
         "measures": all_measures(result["ranks_true"], len(goals)),
+        "pruned": result.get("pruned"),
         "planner_calls": result["planner_calls"],
         "planning_time": result["planning_time"],
         "wall_time": round(time.time() - started, 3),
         "events": result["events"],
-        "created": run["created"],
-        "finished": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-    })
+    }
