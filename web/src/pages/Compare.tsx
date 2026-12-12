@@ -55,10 +55,16 @@ export function Compare() {
     return !!e && (kind === 'runs' || e.published === 'numbers')
   }
 
-  // Default: the loaded experiment's paper (as the baseline) and our runs of it.
+  // Default: the loaded experiment's paper (as the baseline) and our runs of it. An experiment
+  // built on a paper experiment's problems starts from that one's paper and runs instead.
   const loaded = experimentId ? byId.get(experimentId) : undefined
-  const defaults = loaded
-    ? [...(loaded.published === 'numbers' ? [sourceKey(loaded.id, 'paper')] : []), sourceKey(loaded.id, 'runs')]
+  const ref = loaded?.baseline ? byId.get(loaded.baseline) : loaded
+  const defaults = loaded && ref
+    ? [
+        ...(ref.published === 'numbers' ? [sourceKey(ref.id, 'paper')] : []),
+        sourceKey(ref.id, 'runs'),
+        ...(ref !== loaded ? [sourceKey(loaded.id, 'runs')] : []),
+      ]
     : []
   const chosen = experiments.data ? (stored ?? defaults).filter(available) : []
   const base = baseline && chosen.includes(baseline) ? baseline : (chosen[0] ?? null)
@@ -294,7 +300,10 @@ function ComparisonOutput({ keys, baseline, method }: { keys: SourceKey[]; basel
           {unreported.map(metricTitle).join(', ')}.
         </p>
       )}
-      <div className="compare-grid">
+      <div
+        className="compare-grid"
+        style={{ '--cmp-min': `${Math.max(380, 170 + 135 * sources.length)}px` } as React.CSSProperties}
+      >
         {shown.map((m) => (
           <MeasureTable
             key={m}

@@ -60,6 +60,8 @@ def list_experiments() -> list[dict]:
                 "summary": exp.get("summary", ""),
                 # What the paper reports: "numbers" (a table comparable with our results), "figures", or None.
                 "published": published,
+                # The paper experiment whose problems this one runs (the default comparison).
+                "baseline": exp.get("baseline"),
             }
         )
     return items

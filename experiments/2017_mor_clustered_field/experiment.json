@@ -1,0 +1,81 @@
+{
+ "id": "2017_mor_clustered_field",
+ "title": "Geodesic-field recognition: clustered goals",
+ "kind": "custom",
+ "config": {
+  "scene": "cubicles",
+  "goalset": "2017_mor_clustered",
+  "observations": "2017_mor_clustered_rrtstar",
+  "observation_sampling": "spacing:0.02",
+  "recognizer": "geodesic_field",
+  "field_voxel": 4.0,
+  "field_clearance": 12.0
+ },
+ "summary": "The problems of 2017_mor_clustered, recognized without a planner: a geodesic distance field per goal gives the cost from any point, and each observed step adds evidence against the goals it does not lead to.",
+ "environment": {
+  "name": "OMPL cubicles",
+  "robot": "OMPL default cubicles robot (rigid body, SE(3))",
+  "notes": "Same environment as 2016_mor."
+ },
+ "goals": {
+  "count": 19,
+  "description": "The 11 scattered points and 9 more, each 50 units from one of them at the same height.",
+  "labels": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16",
+   "17",
+   "18",
+   "19",
+   "20"
+  ]
+ },
+ "start": "Every point is the start of the problems that leave from it.",
+ "problems": {
+  "count": 380,
+  "description": "Every ordered pair of the 20 points, one RRT* path each (5 minutes). Pairs of the original 11 points reuse the first of their two scattered paths."
+ },
+ "recognizer": {
+  "algorithm": "Geodesic-field online goal recognition (new; no planner)",
+  "planner": "None: a geodesic distance field per goal (fast marching over the voxelized free space, 4-unit voxels, 12 units of clearance)",
+  "cost": "Path length (shortest path through the free space)",
+  "score": "Evidence per step against each goal: the extra length spent (cost difference) or the step length times the angle to the shortest way to the goal (heading); P(g|O) ∝ exp(−E_g/τ).",
+  "variants": [
+   {
+    "id": "cost_difference",
+    "label": "Field · cost difference"
+   },
+   {
+    "id": "heading",
+    "label": "Field · heading"
+   }
+  ]
+ },
+ "metrics": [
+  "convergence",
+  "ranked_first",
+  "auc",
+  "planning_time",
+  "planner_calls"
+ ],
+ "unknowns": [
+  "Not from a paper: a new recognizer, run on the same problems, observations and measures as the paper experiment it is paired with, so the two compare directly.",
+  "Free space: voxels at least 12 units (the clearance) from every wall, the component holding the problem's points. The clearance stands in for the robot's size and rotation; 8–16 gives the same results on these problems, 4 (a point robot) is much worse.",
+  "Planning time is the time this run spends building the free space and every goal's field, and reading them; nothing is cached between runs. Planner calls are 0.",
+  "Ties in the evidence are broken by goal order, as in the paper experiments."
+ ],
+ "baseline": "2017_mor_clustered"
+}

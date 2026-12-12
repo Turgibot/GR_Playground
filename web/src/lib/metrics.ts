@@ -35,11 +35,12 @@ export const METRICS: Record<string, { label: string; unit: string; better: 'hig
     description: 'Number of planner calls made during recognition. Lower is better.',
   },
   planning_time: {
-    label: 'Planner run-time',
+    label: 'Planning time',
     unit: 's',
     better: 'lower',
     digits: 2,
-    description: 'Total time spent in planner calls during recognition, in seconds. Lower is better.',
+    description:
+      'Time spent computing costs during recognition, in seconds: planner calls, or for a recognizer without a planner, building and reading its distance fields. Lower is better.',
   },
 }
 

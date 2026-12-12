@@ -140,7 +140,7 @@ def main() -> None:
                         if _key(prob, v["id"], seed, repeat) in pl["done"]:
                             continue
                         tasks.append({"experiment": eid, "problem": prob, "variant": v["id"], "repeat": repeat,
-                                      "cfg": {**pl["cfg"], **v["options"], "seed": seed}})
+                                      "cfg": {**pl["cfg"], **v["options"], "seed": seed, "trace_plans": False}})
     total_done = sum(len(p["done"]) for p in plans.values())
     print(f"{len(tasks)} runs to do ({total_done} already done) on {args.workers} workers: "
           + ", ".join(f"{e}: {len(p['variants'])} variants × {len(p['problems'])} problems" for e, p in plans.items()),

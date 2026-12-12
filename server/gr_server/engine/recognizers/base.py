@@ -47,6 +47,7 @@ class Context:
     path_cost: Callable[[np.ndarray], float]  # cost of a trajectory given as an (n, 3+) array
     params: dict = field(default_factory=dict)  # the resolved configuration (scoring, heuristics, ...)
     tie_break: list[str] = field(default_factory=list)  # goal order for equal P
+    scene: object | None = None  # the loaded Scene, for recognizers that work on its geometry
 
 
 class Emitter:

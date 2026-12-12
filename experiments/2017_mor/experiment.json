@@ -42,7 +42,7 @@
   "start": "Every point is the start of the problems that leave from it.",
   "problems": {
     "count": 220,
-    "description": "Every ordered pair of the 11 points (110), with two RRT* paths each (5 minutes per path). Observations every 1% of the scene's diagonal along the path (OMPL's interpolation)."
+    "description": "Every ordered pair of the 11 points (110), with two RRT* paths each (5 minutes per path). Observations every 2% of the scene's diagonal along the path (OMPL's interpolation)."
   },
   "recognizer": {
     "algorithm": "Online goal recognition (Algorithm 1) with RECOMPUTE and PRUNE",

@@ -1,0 +1,84 @@
+{
+ "id": "2017_mor_clustered_vector",
+ "title": "Vector recognition (Tesch et al. 2024): clustered goals",
+ "kind": "custom",
+ "config": {
+  "scene": "cubicles",
+  "goalset": "2017_mor_clustered",
+  "observations": "2017_mor_clustered_rrtstar",
+  "observation_sampling": "spacing:0.02",
+  "recognizer": "vector",
+  "vector_references": "2017_mor_clustered_vector_refs"
+ },
+ "summary": "The problems of 2017_mor_clustered, recognized with the Vector method of Tesch, Amado & Meneguzzi (ECAI 2024): k RRT* trajectories (5 s each) from the start to every goal, planned offline; each observation is compared with where the trajectories are at the same time, and goals are ranked by the mean distance (1 − exp(−1/D), averaged over the k trajectories).",
+ "environment": {
+  "name": "OMPL cubicles",
+  "robot": "OMPL default cubicles robot (rigid body, SE(3))",
+  "notes": "Same environment as 2016_mor."
+ },
+ "goals": {
+  "count": 19,
+  "description": "The 11 scattered points and 9 more, each 50 units from one of them at the same height.",
+  "labels": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10",
+   "11",
+   "12",
+   "13",
+   "14",
+   "15",
+   "16",
+   "17",
+   "18",
+   "19",
+   "20"
+  ]
+ },
+ "start": "Every point is the start of the problems that leave from it.",
+ "problems": {
+  "count": 380,
+  "description": "Every ordered pair of the 20 points, one RRT* path each (5 minutes). Pairs of the original 11 points reuse the first of their two scattered paths."
+ },
+ "recognizer": {
+  "algorithm": "Vector goal recognition (Tesch, Amado & Meneguzzi, ECAI 2024; arXiv 2307.07876)",
+  "planner": "Offline only: k RRT* trajectories (5 s each, simplified) from the start to every goal",
+  "cost": "None: goals are compared by distance to the reference trajectories, not by plan costs",
+  "score": "P(O|m) = 1 − exp(−1/D), D the mean distance between the observations and a reference at the same time (constant speed: time = distance travelled); P(O|M_g) averaged over the k references; P(g|O) ∝ P(O|M_g).",
+  "variants": [
+   {
+    "id": "k1",
+    "label": "Vector · k = 1"
+   },
+   {
+    "id": "k5",
+    "label": "Vector · k = 5"
+   },
+   {
+    "id": "k10",
+    "label": "Vector · k = 10"
+   }
+  ]
+ },
+ "metrics": [
+  "convergence",
+  "ranked_first",
+  "auc",
+  "planning_time",
+  "planner_calls"
+ ],
+ "unknowns": [
+  "The paper's observations carry timestamps; ours are points along a path. The agent is taken to move at constant speed: an observation's time is the distance travelled to it, matched to the same arc length along each reference.",
+  "The paper smooths RRT* via points into time-parameterized polynomial trajectories (with dynamics); here the references are the simplified RRT* paths themselves, as the observed paths are.",
+  "References come from the dataset 2017_mor_clustered_vector_refs (RRT*, 5 s, simplified, new seeds), planned once per pair of points; a run counts the k·|G| plans it uses as its planner calls and their time as its planning time (all offline).",
+  "Uniform priors over goals and over trajectories (Eq. 6). The paper's k ∈ {1, 5, 10, 15}; we run 1, 5 and 10."
+ ],
+ "baseline": "2017_mor_clustered"
+}

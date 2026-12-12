@@ -6,6 +6,8 @@ export type ExperimentSummary = {
   summary: string
   /** What the paper reports: numbers comparable with our results, only figures, or nothing. */
   published?: 'numbers' | 'figures' | null
+  /** The paper experiment whose problems this one runs, the default to compare with. */
+  baseline?: string | null
 }
 
 export type ExperimentConfig = {
@@ -240,8 +242,8 @@ export type Algorithm = {
 
 export type PlanRecord = {
   kind: 'ideal' | 'suffix'
-  /** How a suffix was made: by the planner, trimmed from the previous one, or the ideal plan. */
-  source?: 'planner' | 'trimmed' | 'ideal'
+  /** How a suffix was made: by the planner, trimmed from the previous one, the ideal plan, or read off a distance field. */
+  source?: 'planner' | 'trimmed' | 'ideal' | 'field'
   goal: string
   t: number | null
   /** null when the planner did not reach the goal */

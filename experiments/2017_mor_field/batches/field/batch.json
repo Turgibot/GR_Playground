@@ -1,0 +1,54 @@
+{
+  "batch": "field",
+  "experiment": "2017_mor_field",
+  "started": "2026-12-12T03:56:21+00:00",
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "repeats": 3,
+  "variants": [
+    {
+      "id": "cost_difference",
+      "options": {
+        "evidence": "cost_difference"
+      }
+    },
+    {
+      "id": "heading",
+      "options": {
+        "evidence": "heading"
+      }
+    }
+  ],
+  "problems": 220,
+  "config": {
+    "recognizer": "geodesic_field",
+    "scoring": "ratio",
+    "planner": "TRRT",
+    "planner_time_limit": 1.0,
+    "planner_simplify": true,
+    "planner_check_resolution": 0.01,
+    "cost": "path_length",
+    "tie_break": "goal_order",
+    "difference_epsilon": 1.0,
+    "prune_angle": 120.0,
+    "observation_sampling": "spacing:0.02",
+    "evidence": "cost_difference",
+    "scene": "cubicles",
+    "goalset": "2017_mor_scattered",
+    "observations": "2017_mor_scattered_rrtstar",
+    "field_voxel": 4.0,
+    "field_clearance": 12.0
+  },
+  "workers": 15,
+  "git_commit": "ad27da013588d68425cfad72e9b9704a61ddac70",
+  "machine": {
+    "cpu": "x86_64",
+    "cpus": 32,
+    "python": "3.11.15"
+  },
+  "finished": "2026-12-12T05:37:24+00:00",
+  "git_commit_note": "Run on ad27da0 with the geodesic-field recognizer (engine/fields.py, recognizers/geodesic.py) not yet committed; that code is committed unchanged in the commit that adds this batch. runner.py gained two Vector-only override keys (vector_k, vector_references) after this batch started; nothing else differs."
+}

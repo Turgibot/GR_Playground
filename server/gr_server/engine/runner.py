@@ -39,7 +39,8 @@ DEFAULTS = {
 
 # What a run may override; anything else comes from the experiment.
 OVERRIDABLE = {"observation_sampling", "scoring", "recompute", "prune", "prune_angle", "difference_epsilon", "planner",
-               "planner_time_limit", "planner_simplify", "planner_check_resolution", "tie_break", "seed"}
+               "planner_time_limit", "planner_simplify", "planner_check_resolution", "tie_break", "seed",
+               "evidence", "field_voxel", "field_clearance", "vector_k", "vector_references"}
 
 COSTS = {
     "path_length": "Length of the path's position polyline",
@@ -251,6 +252,7 @@ def recognize(cfg: dict, problem_id: str, sink) -> dict:
         path_cost=lambda pts: position_length(np.c_[np.asarray(pts)[:, :3], np.zeros((len(pts), 4))]),
         params=cfg,
         tie_break=list(goals),
+        scene=scene,
     )
 
     rec = RECOGNIZERS[cfg["recognizer"]]

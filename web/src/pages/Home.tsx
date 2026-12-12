@@ -127,6 +127,10 @@ export function Home() {
             The 2017 recognizer with its RECOMPUTE and PRUNE heuristics, and the paper&apos;s five variants
           </li>
           <li data-done="true">
+            A new recognizer without a planner: geodesic distance fields over the free space, with cost-difference
+            or heading evidence, run on the paper experiments&apos; problems
+          </li>
+          <li data-done="true">
             Batch runs of every problem and variant, with several seeds and repeats, and how much the results move
             from pass to pass
           </li>
